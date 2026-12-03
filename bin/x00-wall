@@ -3,10 +3,11 @@
 # Aether (the modern replacement for the old pywal setup).
 #
 #   x00-wall sfw [words]      random safe-for-work wallhaven image  (Super+Shift+W)
-#   x00-wall nsfw [words]     random NSFW wallhaven image            (Super+Shift+Alt+W)
+#   x00-wall nsfw [words]     random sketchy or NSFW wallhaven image (Super+Shift+Alt+W)
 #   x00-wall sketchy [words]  random "sketchy" wallhaven image
 #
-# SFW: General + Anime. NSFW and sketchy: all categories.
+# SFW: SFW purity only, General + Anime. NSFW: sketchy + NSFW purity, all
+# categories. Sketchy: sketchy purity, all categories.
 # wallhaven picks come only from the past month's top list (topRange=1M),
 # a random page of it and a random wallpaper on that page.
 #   x00-wall local            random image from ~/Pictures/Wallpapers
@@ -89,7 +90,7 @@ case "${1:-sfw}" in
   # Categories bitmask: General / Anime / People.
   sfw) img=$(fetch_wallhaven 100 110 "${*:2}") ;;      # general + anime
   sketchy) img=$(fetch_wallhaven 010 111 "${*:2}") ;;  # all
-  nsfw) img=$(fetch_wallhaven 001 111 "${*:2}") ;;     # all: general + anime + people
+  nsfw) img=$(fetch_wallhaven 011 111 "${*:2}") ;;     # sketchy + nsfw, all categories
   local)
     mkdir -p "$local_dir"
     img=$(find "$local_dir" -maxdepth 2 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) | shuf -n 1)
