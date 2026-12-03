@@ -26,6 +26,10 @@
 # in the dotfiles repo) and is sent as a header, not in the URL. Aether's own
 # CLI doesn't send the key, which NSFW results need, hence the direct API call.
 #
+# Never repeats: every wallhaven id it picks goes into
+# ~/.local/state/x00/wallhaven-seen and is skipped from then on. (Going back
+# on purpose still works through the double-click history picker.)
+#
 # X00_WALL_DRY=1 prints the pick (page/id) and changes nothing.
 
 # Everything runs from main(), so bash has read the whole file before it
@@ -38,6 +42,8 @@ main() {
   local_dir="$HOME/Pictures/Wallpapers"
   mode="${X00_WALL_MODE:-normal}"
   keep=40   # wallhaven downloads kept on disk; older ones are pruned
+  seen_file="${XDG_STATE_HOME:-$HOME/.local/state}/x00/wallhaven-seen"   # ids never to pick again
+  mkdir -p "$(dirname "$seen_file")"
 
   exec 9>"${XDG_RUNTIME_DIR:-/tmp}/x00-wall.lock"
   flock -n 9 || { notify "Already changing the wallpaper…"; exit 0; }
@@ -74,26 +80,39 @@ fetch_wallhaven() {
   json=$(search 1) || fail "Couldn't reach wallhaven (offline or rate-limited)."
   last=$(jq -r '.meta.last_page // 1' <<<"$json")
   [[ $last =~ ^[0-9]+$ && $last -ge 1 ]] || last=1
-  page=$(shuf -i 1-"$last" -n 1)
-  if (( page > 1 )); then
-    json=$(search "$page") || fail "Couldn't reach wallhaven (offline or rate-limited)."
-  fi
 
-  # A random wallpaper on the page that Aether can actually read.
-  read -r id url < <(jq -r '
-    [.data[]
-      | select(.path | test("^https://w\\.wallhaven\\.cc/full/"))
-      | select(.dimension_x <= 16384 and .dimension_y <= 16384
-               and (.dimension_x * .dimension_y) <= 40000000
-               and .file_size <= 50000000)]
-    | if length == 0 then "null null" else .[now * 1000 % length | floor] | "\(.id) \(.path)" end' <<<"$json")
-  [[ -n ${id:-} && $id != null ]] || fail "No usable wallhaven results${query:+ for \"$query\"}."
+  # Never repeat: skip every wallhaven id already shown (seen_file). Try up
+  # to 8 random pages for one that still has an unseen wallpaper.
+  touch "$seen_file"
+  local tries=0 pages
+  pages=$(shuf -i 1-"$last" -n "$(( last < 8 ? last : 8 ))")
+  id=null
+  for page in $pages; do
+    tries=$((tries + 1))
+    if (( page > 1 || tries > 1 )); then
+      json=$(search "$page") || fail "Couldn't reach wallhaven (offline or rate-limited)."
+    fi
+    # A random unseen wallpaper on the page that Aether can actually read.
+    read -r id url < <(jq -r --rawfile seen "$seen_file" '
+      ($seen | split("\n") | map(select(length > 0))) as $s
+      | [.data[]
+        | select(.path | test("^https://w\\.wallhaven\\.cc/full/"))
+        | select(.dimension_x <= 16384 and .dimension_y <= 16384
+                 and (.dimension_x * .dimension_y) <= 40000000
+                 and .file_size <= 50000000)
+        | select(.id as $i | $s | index([$i]) | not)]
+      | if length == 0 then "null null" else .[now * 1000 % length | floor] | "\(.id) \(.path)" end' <<<"$json")
+    [[ -n ${id:-} && $id != null ]] && break
+  done
+  [[ -n ${id:-} && $id != null ]] || fail "No unseen wallhaven wallpapers left${query:+ for \"$query\"} (all used already)."
   [[ $id =~ ^[a-z0-9]+$ ]] || fail "Unexpected wallhaven id."
 
   if [[ ${X00_WALL_DRY:-0} == 1 ]]; then
     echo "purity=$purity categories=$categories toplist=1M page=$page/$last id=$id" >&2
     exit 0
   fi
+  # Used now, so never again (also keeps a silent retry off the same one).
+  grep -qx "$id" "$seen_file" || printf '%s\n' "$id" >>"$seen_file"
 
   ext=${url##*.}
   [[ $ext =~ ^(jpg|jpeg|png)$ ]] || fail "Unsupported image type: $ext"

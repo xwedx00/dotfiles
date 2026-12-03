@@ -97,6 +97,10 @@ then every 60 s while open. Keep it that way; no animations in the bar.
 - Owner's choice, keep it. SFW key: purity `100` (SFW only), categories `110`
   (general + anime). NSFW key: purity `011` (sketchy + NSFW), categories `111`
   (general + anime + people). `x00-wall sketchy`: purity `010`, categories `111`.
+- Never repeats: picked ids go to `~/.local/state/x00/wallhaven-seen` (state,
+  not in the repo) and are filtered out; up to 8 random pages are tried for an
+  unseen one. Dry runs don't record. Going back on purpose is the history
+  picker's job.
 - `X00_WALL_DRY=1 x00-wall sfw|nsfw` prints the pick (page/id) and changes
   nothing. Use it to test search without downloading or applying.
 - SFW: run `x00-wall sfw <words>` on an empty workspace with notifications
