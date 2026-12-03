@@ -1,0 +1,177 @@
+{
+  "bar": {
+    "background": "none",
+    "layout": {
+      "center": [
+        {
+          "format": "ddd d MMM h:mm AP",
+          "formatAlt": "d MMMM 'W'ww yyyy",
+          "id": "omarchy.clock",
+          "verticalFormat": "HH\n—\nmm"
+        }
+      ],
+      "centerBegin": [
+        {
+          "id": "omarchy.indicators",
+          "items": [
+            "PasswordlessSudo",
+            "ScreenRecording",
+            "RemoteSession",
+            "Reminder",
+            "NightLight",
+            "Dnd"
+          ]
+        }
+      ],
+      "centerEnd": [
+        {
+          "cities": [
+            {
+              "name": "London",
+              "zone": "Europe/London"
+            },
+            {
+              "name": "Tokyo",
+              "zone": "Asia/Tokyo"
+            }
+          ],
+          "id": "omarchy.elsewhen",
+          "units": "C"
+        },
+        {
+          "id": "omarchy.weather"
+        },
+        {
+          "id": "omarchy.system-update"
+        }
+      ],
+      "left": [
+        {
+          "id": "x00.menu-button"
+        },
+        {
+          "id": "omarchy.workspaces"
+        },
+        {
+          "id": "x00.spotify"
+        }
+      ],
+      "right": [
+        {
+          "id": "x00.tray"
+        },
+        {
+          "id": "omarchy.keyboard-layout"
+        },
+        {
+          "id": "omarchy.agents",
+          "providers": {
+            "agy": {
+              "enabled": false
+            },
+            "claude": {
+              "enabled": true
+            },
+            "codex": {
+              "enabled": false
+            },
+            "copilot": {
+              "enabled": false
+            },
+            "cursor": {
+              "enabled": false
+            },
+            "deepseek": {
+              "enabled": false
+            },
+            "devin": {
+              "enabled": false
+            },
+            "fireworks": {
+              "enabled": false
+            },
+            "grok": {
+              "enabled": false
+            },
+            "grokbot": {
+              "enabled": false
+            },
+            "hermes": {
+              "enabled": false
+            },
+            "kimchi": {
+              "enabled": false
+            },
+            "kimi": {
+              "enabled": false
+            },
+            "local": {
+              "enabled": false
+            },
+            "minimax": {
+              "enabled": false
+            },
+            "muse": {
+              "enabled": false
+            },
+            "ollama": {
+              "enabled": false
+            },
+            "opencode": {
+              "enabled": false
+            },
+            "openrouter": {
+              "enabled": false
+            },
+            "qwen": {
+              "enabled": false
+            },
+            "synthetic": {
+              "enabled": false
+            },
+            "vibe": {
+              "enabled": false
+            },
+            "zai": {
+              "enabled": false
+            }
+          }
+        },
+        {
+          "id": "omarchy.bluetooth"
+        },
+        {
+          "id": "omarchy.network"
+        },
+        {
+          "id": "omarchy.audio"
+        },
+        {
+          "id": "omarchy.monitor"
+        },
+        {
+          "id": "x00.power",
+          "showPercentage": true
+        }
+      ],
+      "tray": []
+    },
+    "position": "top"
+  },
+  "dock": {
+    "pinned": [
+      "org.gnome.Nautilus",
+      "foot",
+      "zen",
+      "com.anthropic.Claude",
+      "spotify"
+    ],
+    "position": "bottom"
+  },
+  "idle": {
+    "lock": 300,
+    "screensaver": 150
+  },
+  "plugins": [],
+  "version": 1
+}

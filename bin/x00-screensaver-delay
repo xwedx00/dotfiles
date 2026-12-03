@@ -1,0 +1,33 @@
+#!/bin/bash
+# Get or set how long the laptop idles before the screensaver starts.
+#
+#   x00-screensaver-delay            prints "screensaver=<s> lock=<s>"
+#   x00-screensaver-delay <seconds>  sets idle.screensaver (30..3600) in
+#                                    ~/.config/omarchy/shell.json, which the
+#                                    Omarchy shell reloads live
+set -u
+config="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json"
+value="${1:-}"
+
+if [[ -n $value ]]; then
+  [[ $value =~ ^[0-9]+$ ]] && (( value >= 30 && value <= 3600 )) || {
+    echo "Usage: x00-screensaver-delay [30-3600]" >&2
+    exit 1
+  }
+fi
+
+exec python3 -I - "$config" "$value" <<'EOF'
+import json, os, sys, tempfile
+path, value = sys.argv[1], sys.argv[2]
+with open(path) as f:
+    config = json.load(f)
+idle = config.setdefault("idle", {})
+if value:
+    idle["screensaver"] = int(value)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".shell.json.")
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps(config, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+print(f"screensaver={idle.get('screensaver', 150)} lock={idle.get('lock', 300)}")
+EOF

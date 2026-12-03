@@ -1,0 +1,45 @@
+# repo path                                   live path (relative to $HOME)
+# One file or folder per line, tab or spaces between. Used by capture.sh and
+# install.sh. Folders are copied whole.
+
+config/hypr/hyprland.lua                      .config/hypr/hyprland.lua
+config/hypr/input.lua                         .config/hypr/input.lua
+config/hypr/bindings.lua                      .config/hypr/bindings.lua
+config/hypr/autostart.lua                     .config/hypr/autostart.lua
+config/hypr/looknfeel.lua                     .config/hypr/looknfeel.lua
+config/hypr/monitors.lua                      .config/hypr/monitors.lua
+config/hypr/hyprsunset.conf                   .config/hypr/hyprsunset.conf
+config/hypr/xdph.conf                         .config/hypr/xdph.conf
+
+config/omarchy/shell.json                     .config/omarchy/shell.json
+config/omarchy/shell.toml                     .config/omarchy/shell.toml
+config/omarchy/extensions/omarchy-menu.jsonc  .config/omarchy/extensions/omarchy-menu.jsonc
+config/omarchy/branding/about.txt             .config/omarchy/branding/about.txt
+config/omarchy/branding/screensaver.txt       .config/omarchy/branding/screensaver.txt
+config/omarchy/plugins/x00-spotify            .config/omarchy/plugins/x00-spotify
+config/omarchy/plugins/x00.power              .config/omarchy/plugins/x00.power
+config/omarchy/plugins/x00.tray               .config/omarchy/plugins/x00.tray
+config/omarchy/plugins/x00-menu-button        .config/omarchy/plugins/x00-menu-button
+
+config/x00/branding                           .config/x00/branding
+config/x00/idle.json                          .config/x00/idle.json
+config/systemd/user/x00-cleanup-caches.service .config/systemd/user/x00-cleanup-caches.service
+config/systemd/user/x00-cleanup-caches.timer  .config/systemd/user/x00-cleanup-caches.timer
+config/mise/config.toml                       .config/mise/config.toml
+config/spotify-flags.conf                     .config/spotify-flags.conf
+
+bin/x00-smooth-mode                           .local/bin/x00-smooth-mode
+bin/x00-screensaver-delay                     .local/bin/x00-screensaver-delay
+bin/x00-idle-timers                           .local/bin/x00-idle-timers
+bin/x00-focus-last                            .local/bin/x00-focus-last
+bin/x00-update-all                            .local/bin/x00-update-all
+bin/x00-update-prompt                         .local/bin/x00-update-prompt
+bin/x00-cleanup-caches                        .local/bin/x00-cleanup-caches
+bin/x00-wall                                  .local/bin/x00-wall
+bin/x00-sync-boot-theme                       .local/bin/x00-sync-boot-theme
+config/omarchy/hooks/theme-set.d/x00-sync-boot-theme   .config/omarchy/hooks/theme-set.d/x00-sync-boot-theme
+config/omarchy/hooks/post-update.d/x00-sync-boot-theme .config/omarchy/hooks/post-update.d/x00-sync-boot-theme
+bin/x00-battery-log                           .local/bin/x00-battery-log
+bin/x00-battery-stats                         .local/bin/x00-battery-stats
+config/systemd/user/x00-battery-log.service   .config/systemd/user/x00-battery-log.service
+config/systemd/user/x00-battery-log.timer     .config/systemd/user/x00-battery-log.timer

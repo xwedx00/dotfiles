@@ -1,0 +1,8 @@
+[Unit]
+Description=x00: remove cache files unused for 14+ days
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/x00-cleanup-caches
+Nice=19
+IOSchedulingClass=idle

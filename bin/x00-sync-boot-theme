@@ -1,0 +1,46 @@
+#!/bin/bash
+# Match the boot splash (Plymouth) and login screen (SDDM) to the active
+# Omarchy theme: background + foreground colours, x00 logo in the foreground.
+#
+#   x00-sync-boot-theme          apply if the theme's colours changed
+#   x00-sync-boot-theme --force  apply regardless
+#   x00-sync-boot-theme --hook   from the theme-set hook: apply now only if
+#                                sudo needs no password, else mark pending
+#
+# Pending changes are applied by the post-update hook (inside omarchy update's
+# sudo session, so no extra password prompt). Rebuilding the boot image takes
+# ~30s, which is why it isn't done on every wallpaper change.
+set -euo pipefail
+
+colors="$HOME/.local/state/omarchy/current/theme/colors.toml"
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/x00"
+state="$state_dir/boot-theme"
+pending="$state_dir/boot-theme.pending"
+pbm="$HOME/.config/x00/branding/x00.pbm"
+logo="$HOME/.config/x00/branding/x00-logo.png"
+mode=${1:-}
+
+pick() { sed -n "s/^$1 *= *\"\(#[0-9A-Fa-f]\{6\}\)\".*/\1/p" "$colors" | head -1; }
+bg=$(pick background); fg=$(pick foreground)
+[[ -n $bg && -n $fg ]] || { echo "x00-sync-boot-theme: no colours in $colors" >&2; exit 1; }
+want="$bg $fg"
+mkdir -p "$state_dir"
+
+if [[ $mode != --force && -f $state && $(<"$state") == "$want" ]]; then
+  rm -f "$pending"
+  exit 0
+fi
+
+if [[ $mode == --hook ]] && { [[ ${X00_SKIP_BOOT_SYNC:-0} == 1 ]] || ! sudo -n true 2>/dev/null; }; then
+  printf '%s\n' "$want" >"$pending"
+  notify-send -a "x00" "Boot & login screen" "Will switch to this theme at your next update (or run x00-sync-boot-theme)." 2>/dev/null || true
+  exit 0
+fi
+
+# Logo in the theme's foreground colour, same pixels as everywhere else.
+magick "$pbm" -negate -filter point -resize 1000% -alpha copy -fill "$fg" -colorize 100 \
+  -background none -gravity center -extent 800x188 -strip "$logo"
+omarchy plymouth set "$bg" "$fg" "$logo"
+printf '%s\n' "$want" >"$state"
+rm -f "$pending"
+echo "Boot splash and login screen now use $bg / $fg."

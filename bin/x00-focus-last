@@ -1,0 +1,8 @@
+#!/bin/bash
+# Focus the previously focused window (bspwm's `bspc node -f last`), the same
+# way Omarchy's own scripts focus a window: by address, from Hyprland's focus
+# history. Bound to Super+Tab in ~/.config/hypr/bindings.lua.
+address=$(hyprctl clients -j | jq -r '[.[] | select(.focusHistoryID == 1)][0].address // empty')
+[[ -n $address ]] || exit 0
+hyprctl dispatch "hl.dsp.focus({ window = \"address:$address\" })" >/dev/null 2>&1 ||
+  hyprctl dispatch focuswindow "address:$address" >/dev/null

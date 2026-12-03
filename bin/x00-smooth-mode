@@ -1,0 +1,51 @@
+#!/bin/bash
+# Smooth mode: prioritise smooth scrolling and animation over battery life.
+#
+#   on      battery uses the "performance" power profile too (the previous
+#           battery profile is remembered), and Hyprland's glass blur is off
+#   off     restores the remembered battery profile and the blur
+#   toggle  flips it
+#   status  prints "on" or "off"
+#
+# The blur part is read by ~/.config/hypr/hyprland.lua (bottom of the file),
+# which turns blur off while the state file exists.
+
+set -u
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/x00"
+state_file="$state_dir/smooth-mode"
+pp_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/powerprofiles"
+
+is_on() { [[ -f $state_file ]]; }
+
+turn_on() {
+  is_on && return 0
+  mkdir -p "$state_dir" "$pp_dir"
+  local previous=balanced
+  [[ -r $pp_dir/battery ]] && previous=$(<"$pp_dir/battery")
+  printf '%s\n' "$previous" >"$state_file"
+  printf 'performance\n' >"$pp_dir/battery"
+  omarchy-powerprofiles-set autodetect >/dev/null 2>&1
+  hyprctl eval 'hl.config({ decoration = { blur = { enabled = false } } })' >/dev/null 2>&1
+}
+
+turn_off() {
+  is_on || return 0
+  local previous
+  previous=$(<"$state_file")
+  [[ $previous =~ ^(power-saver|balanced|performance)$ ]] || previous=balanced
+  rm -f "$state_file"
+  mkdir -p "$pp_dir"
+  printf '%s\n' "$previous" >"$pp_dir/battery"
+  omarchy-powerprofiles-set autodetect >/dev/null 2>&1
+  hyprctl reload >/dev/null 2>&1
+}
+
+case "${1:-status}" in
+  on) turn_on ;;
+  off) turn_off ;;
+  toggle) if is_on; then turn_off; else turn_on; fi ;;
+  status) ;;
+  *) echo "Usage: x00-smooth-mode [on|off|toggle|status]" >&2; exit 1 ;;
+esac
+
+is_on && echo on || echo off

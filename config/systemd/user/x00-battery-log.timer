@@ -1,0 +1,10 @@
+[Unit]
+Description=x00: battery/screen sample every minute
+
+[Timer]
+OnStartupSec=30s
+OnUnitActiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

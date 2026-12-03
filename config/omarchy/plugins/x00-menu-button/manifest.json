@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "x00.menu-button",
+  "name": "x00 menu button",
+  "version": "1.0.0",
+  "author": "x00",
+  "license": "MIT",
+  "description": "The bar's menu button, branded x00. Opens the same menu as Omarchy's button.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "x00 menu button",
+    "description": "Left click opens the menu, right click opens a terminal",
+    "category": "Compositor",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}
