@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "x00.spotify",
+  "name": "Spotify",
+  "version": "1.1.0",
+  "author": "x00",
+  "license": "MIT",
+  "description": "Spotify now-playing in the bar: album art and song name, with a keyboard panel for playback, repeat and shuffle.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Spotify",
+    "description": "Album art and song name. F17 opens the panel (twice opens Spotify); in the panel, arrows for track, repeat and shuffle, Space to play or pause.",
+    "category": "Media",
+    "allowMultiple": false,
+    "defaultSection": "left",
+    "defaults": {
+      "maxLabelWidth": 180
+    },
+    "schema": [
+      {
+        "key": "maxLabelWidth",
+        "type": "integer",
+        "label": "Title width",
+        "min": 60,
+        "max": 400,
+        "step": 10,
+        "defaultValue": 180
+      }
+    ]
+  }
+}

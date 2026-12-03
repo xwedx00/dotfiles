@@ -1,0 +1,8 @@
+[Unit]
+Description=x00: clean unused caches a few minutes after login
+
+[Timer]
+OnStartupSec=3min
+
+[Install]
+WantedBy=timers.target

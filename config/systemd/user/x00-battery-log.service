@@ -1,0 +1,8 @@
+[Unit]
+Description=x00: log battery level and screen state (battery panel stats)
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/x00-battery-log
+Nice=19
+IOSchedulingClass=idle

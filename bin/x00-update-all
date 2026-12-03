@@ -1,0 +1,84 @@
+#!/bin/bash
+# x00 update: every update and cleanup in one confirmed run.
+#
+#   1. omarchy update -y   snapshot, keyring, pacman -Syu, Omarchy migrations,
+#                          orphan removal, mise tools, AUR (yay), boot check
+#   2. firmware            fwupd refresh + install any published firmware
+#   3. cleanup             orphans again, pacman cache (keep 1 version),
+#                          uninstalled-package cache, AUR build dirs, old mise
+#                          tool versions, journal older than 2 weeks, user
+#                          caches unused for 14 days (x00-cleanup-caches)
+#   4. reboot prompt       only if the kernel or a migration needs one
+#
+# Started once per login by x00-update-prompt; run it by hand any time.
+set -u
+
+art="$HOME/.config/x00/branding/x00.txt"
+step() { echo; gum style --bold --foreground 2 "▸ $*"; }
+note() { gum style --faint "  $*"; }
+
+clear
+[[ -f $art ]] && { echo; sed 's/^/  /' "$art"; echo; }
+gum style --bold "  System update & cleanup"
+echo
+
+printf '  Checking what'"'"'s pending…\r'
+pac=$(checkupdates 2>/dev/null | wc -l)
+aur=$(yay -Qua 2>/dev/null | wc -l)
+orphans=$(pacman -Qtdq 2>/dev/null | wc -l)
+cache=$(du -sh /var/cache/pacman/pkg 2>/dev/null | cut -f1)
+printf '                          \r'
+
+note "Package updates:   $pac"
+note "AUR updates:       $aur"
+note "Firmware:          checked during the run (needs the charger for most devices)"
+note "Orphaned packages: $orphans"
+note "Package cache:     ${cache:-?}"
+echo
+
+if ! gum confirm --affirmative "Update everything" --negative "Not now" "Run all updates and cleanup now?"; then
+  echo; note "Skipped. Run x00-update-all any time."; sleep 2; exit 0
+fi
+
+# 1. Omarchy's own full update (asks for your password once).
+step "System, AUR and Omarchy update"
+omarchy update -y
+update_status=$?
+(( update_status == 0 )) || gum style --foreground 1 "  omarchy update reported a problem (exit $update_status); continuing with firmware and cleanup."
+
+# 2. Firmware.
+step "Firmware"
+fwupdmgr refresh --force >/dev/null 2>&1 || true
+fwupdmgr update --assume-yes --no-reboot-check
+case $? in
+  0) ;;
+  2) note "No firmware updates." ;;
+  *) note "Firmware update didn't run (often: plug in the charger and retry)." ;;
+esac
+
+# 3. Cleanup.
+step "Removing orphaned packages"
+omarchy-update-orphan-pkgs -y || true
+
+step "Cleaning the package cache"
+sudo paccache -rk1    # installed packages: keep only the current version
+sudo paccache -ruk0   # packages no longer installed: keep none
+rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/yay/"*   # AUR build folders
+note "AUR build folders cleared."
+
+step "Pruning old tool versions"
+mise prune --yes 2>/dev/null || true
+
+step "Trimming system logs older than 2 weeks"
+sudo journalctl --vacuum-time=2weeks 2>&1 | tail -1
+
+step "Clearing unused caches"
+"$HOME/.local/bin/x00-cleanup-caches"
+
+# 4. Reboot if the update needs one (Omarchy's own check and prompt).
+step "Reboot check"
+OMARCHY_UPDATE_UNATTENDED=0 omarchy-update-restart --reboot-only || true
+
+echo
+gum style --bold --foreground 2 "  All done."
+read -n 1 -s -r -p "  Press any key to close…"

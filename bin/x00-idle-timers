@@ -1,0 +1,42 @@
+#!/bin/bash
+# Screen-off and sleep timers used by the battery panel (x00.power).
+#
+#   x00-idle-timers                    prints "screenoff=<s> sleep=<s>"
+#   x00-idle-timers screen-off <secs>  0 (never) or 60..7200
+#   x00-idle-timers sleep <secs>       0 (never) or 300..14400
+#
+# Stored in ~/.config/x00/idle.json. Same on AC and battery, and untouched by
+# power profiles or Smooth mode.
+set -u
+config="${XDG_CONFIG_HOME:-$HOME/.config}/x00/idle.json"
+key="${1:-}"
+value="${2:-}"
+
+case "$key" in
+  "") ;;
+  screen-off) [[ $value =~ ^[0-9]+$ ]] && { (( value == 0 )) || (( value >= 60 && value <= 7200 )); } || { echo "screen-off: 0 or 60-7200" >&2; exit 1; } ;;
+  sleep) [[ $value =~ ^[0-9]+$ ]] && { (( value == 0 )) || (( value >= 300 && value <= 14400 )); } || { echo "sleep: 0 or 300-14400" >&2; exit 1; } ;;
+  *) echo "Usage: x00-idle-timers [screen-off|sleep <seconds>]" >&2; exit 1 ;;
+esac
+
+exec python3 -I - "$config" "$key" "$value" <<'EOF'
+import json, os, sys, tempfile
+path, key, value = sys.argv[1], sys.argv[2], sys.argv[3]
+defaults = {"screenOff": 600, "sleep": 0}
+try:
+    with open(path) as f:
+        data = json.load(f)
+    if not isinstance(data, dict):
+        data = {}
+except (OSError, ValueError):
+    data = {}
+cfg = {k: int(data.get(k, v)) if str(data.get(k, v)).isdigit() else v for k, v in defaults.items()}
+if key:
+    cfg["screenOff" if key == "screen-off" else "sleep"] = int(value)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".idle.json.")
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps(cfg, indent=2) + "\n")
+    os.replace(tmp, path)
+print(f"screenoff={cfg['screenOff']} sleep={cfg['sleep']}")
+EOF

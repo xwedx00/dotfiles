@@ -1,0 +1,46 @@
+#!/bin/bash
+# Remove cache files you haven't used for 14 days, from ~/.cache.
+#
+# Runs a few minutes after every login (x00-cleanup-caches.timer) and at the
+# end of x00-update-all. Age-based on purpose: wiping every cache at each boot
+# makes apps rebuild them from scratch (slower starts, more downloads), while
+# anything unused for two weeks is safe to drop.
+#
+# Never touched: Spotify (its offline downloads live in its cache) and the
+# Trash (emptying it is permanent, so that stays your call).
+# /tmp is in memory and empties on every boot by itself.
+#
+#   x00-cleanup-caches            clean
+#   x00-cleanup-caches --dry-run  only report what would go
+set -u
+cache="${XDG_CACHE_HOME:-$HOME/.cache}"
+days=14
+dry=0
+[[ ${1:-} == "--dry-run" ]] && dry=1
+[[ -d $cache ]] || exit 0
+
+list() {
+  find "$cache" -xdev -mindepth 1 \
+    \( -path "$cache/spotify" -o -path "$cache/spotify/*" \) -prune -o \
+    -type f -atime +"$days" -print0
+}
+
+count=0
+bytes=0
+while IFS= read -r -d '' f; do
+  size=$(stat -c %s -- "$f" 2>/dev/null || echo 0)
+  if (( dry )); then
+    count=$((count + 1)); bytes=$((bytes + size))
+  elif rm -f -- "$f" 2>/dev/null; then
+    count=$((count + 1)); bytes=$((bytes + size))
+  fi
+done < <(list)
+
+(( dry )) || find "$cache" -xdev -mindepth 1 -type d -empty -delete 2>/dev/null
+
+human=$(numfmt --to=iec --suffix=B "$bytes" 2>/dev/null || echo "${bytes}B")
+if (( dry )); then
+  echo "Would remove $count cache files ($human) unused for $days+ days."
+else
+  echo "Removed $count cache files ($human) unused for $days+ days."
+fi

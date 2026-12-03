@@ -1,0 +1,12 @@
+#!/bin/bash
+# At login: wait until the network is up, then open one floating terminal
+# offering to run x00-update-all. Started from ~/.config/hypr/autostart.lua.
+# If there's no network within 3 minutes, it skips this login.
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/x00-update-prompt.lock"
+flock -n 9 || exit 0
+
+nm-online -q -t 180 || exit 0
+sleep 5  # let the desktop finish starting
+
+exec uwsm-app -- xdg-terminal-exec --app-id=org.omarchy.terminal --title="x00 update" \
+  -e "$HOME/.local/bin/x00-update-all"

@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Battery history and the latest unplugged session, as JSON, for the battery panel.
+
+Sources: UPower's own charge/rate history (D-Bus, kept by the system), the
+x00-battery-log minute log (screen on/off; gaps = asleep), and sysfs.
+"""
+import json, os, subprocess, time
+
+DEV = "/org/freedesktop/UPower/devices/battery_BAT0"
+LOG = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "x00", "battery.log")
+CHARGING, DISCHARGING = 1, 2
+now = int(time.time())
+
+
+def history(kind, span=0, limit=20000):
+    try:
+        out = subprocess.run(["busctl", "call", "org.freedesktop.UPower", DEV, "org.freedesktop.UPower.Device",
+                              "GetHistory", "suu", kind, str(span), str(limit)],
+                             capture_output=True, text=True, timeout=5).stdout.split()[2:]
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    rows = []
+    for i in range(0, len(out) - 2, 3):
+        try:
+            t, v, s = int(out[i]), float(out[i + 1]), int(out[i + 2])
+        except ValueError:
+            continue
+        if t > 0 and s != 0:
+            rows.append((t, v, s))
+    return sorted(set(rows))
+
+
+def prop(name):
+    try:
+        out = subprocess.run(["busctl", "get-property", "org.freedesktop.UPower", DEV,
+                              "org.freedesktop.UPower.Device", name], capture_output=True, text=True, timeout=5).stdout.split()
+        return float(out[1])
+    except (OSError, subprocess.TimeoutExpired, IndexError, ValueError):
+        return 0.0
+
+
+def sysfs(name):
+    for base in sorted(os.listdir("/sys/class/power_supply")):
+        if base.startswith("BAT"):
+            try:
+                return int(open(f"/sys/class/power_supply/{base}/{name}").read())
+            except (OSError, ValueError):
+                return None
+    return None
+
+
+def clip(a, b, lo, hi):
+    return max(0, min(b, hi) - max(a, lo))
+
+
+def asleep_between(lo, hi):
+    """Seconds suspended or powered off between lo and hi, from the journal."""
+    total = 0
+    # Powered off: gaps between one boot's last entry and the next boot's first.
+    try:
+        boots = json.loads(subprocess.run(["journalctl", "--list-boots", "-o", "json", "--no-pager"],
+                                          capture_output=True, text=True, timeout=10).stdout or "[]")
+        boots.sort(key=lambda b: b.get("first_entry", 0))
+        for a, b in zip(boots, boots[1:]):
+            total += clip(a["last_entry"] // 1_000_000, b["first_entry"] // 1_000_000, lo, hi)
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+        pass
+    # Suspended: "Performing sleep operation" → "System returned from sleep".
+    try:
+        out = subprocess.run(["journalctl", "--since", f"@{lo - 86400}", "--until", f"@{hi}", "-o", "short-unix",
+                              "--no-pager", "-u", "systemd-suspend.service", "-u", "systemd-hibernate.service",
+                              "-u", "systemd-suspend-then-hibernate.service", "-u", "systemd-hybrid-sleep.service"],
+                             capture_output=True, text=True, timeout=10).stdout
+        began = None
+        for line in out.splitlines():
+            try:
+                t = int(float(line.split()[0]))
+            except (ValueError, IndexError):
+                continue
+            if "Performing sleep operation" in line:
+                began = t
+            elif "returned from sleep operation" in line and began is not None:
+                total += clip(began, t, lo, hi)
+                began = None
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return total
+
+
+def downsample(rows, n=180):
+    if len(rows) <= n:
+        return rows
+    keep = {0, len(rows) - 1}
+    keep |= {i for i in range(1, len(rows)) if rows[i][2] != rows[i - 1][2]}  # state changes
+    step = len(rows) / n
+    keep |= {int(i * step) for i in range(n)}
+    return [rows[i] for i in sorted(keep)]
+
+
+charge = history("charge")
+rate = history("rate")
+state = int(prop("State"))
+percent = prop("Percentage")
+watts = prop("EnergyRate")
+energy, energy_full, energy_design = prop("Energy"), prop("EnergyFull"), prop("EnergyFullDesign")
+on_battery = state == DISCHARGING
+volt = sysfs("voltage_now")
+
+# Graph 1: the last 24 hours of charge level.
+day = [r for r in charge if r[0] >= now - 86400]
+day.append((now, percent, state))
+
+# Graph 2: the latest discharge session (since unplugging, or the last one).
+start = end = None
+for i in range(len(charge) - 1, 0, -1):
+    if charge[i][2] == DISCHARGING and charge[i - 1][2] != DISCHARGING:
+        start = charge[i - 1][0]
+        start_pct = charge[i - 1][1] if charge[i - 1][1] > 0 else charge[i][1]
+        break
+if start is None and charge and charge[0][2] == DISCHARGING:
+    start, start_pct = charge[0][0], charge[0][1]
+
+session = None
+if start is not None:
+    if on_battery:
+        end, end_pct = now, percent
+    else:
+        after = [r for r in charge if r[0] > start and r[2] != DISCHARGING]
+        end = after[0][0] if after else now
+        within = [r for r in charge if start <= r[0] <= end and r[2] == DISCHARGING]
+        end_pct = within[-1][1] if within else percent
+    pts = [(start, start_pct)] + [(t, v) for t, v, s in charge if start < t <= end and s == DISCHARGING]
+    if on_battery:
+        pts.append((now, percent))
+
+    # Asleep/off from the journal; screen-off minutes from the minute log.
+    elapsed = max(1, end - start)
+    asleep = min(elapsed, asleep_between(start, end))
+    awake = max(1, elapsed - asleep)
+    off = 0
+    tracked_from = None
+    seen = set()  # count each minute once, even if the logger ran twice
+    try:
+        for line in open(LOG):
+            p = line.split()
+            if len(p) != 4 or not p[0].isdigit():
+                continue
+            t = int(p[0])
+            if start <= t <= end and p[1] == "0" and t // 60 not in seen:
+                seen.add(t // 60)
+                tracked_from = tracked_from or t
+                if p[3] == "0":
+                    off += 60
+    except OSError:
+        pass
+    off = min(off, awake)
+    on = awake - off
+
+    rates = [v for t, v, s in rate if start <= t <= end and s == DISCHARGING and v > 0]
+    used = max(0.0, start_pct - end_pct)
+    session = {
+        "active": on_battery,
+        "start": start, "end": end,
+        "startPercent": round(start_pct), "endPercent": round(end_pct),
+        "usedPercent": round(used, 1),
+        "elapsed": elapsed,
+        "screenOn": on, "screenOff": off, "asleep": asleep,
+        "trackedFrom": tracked_from,
+        "avgWatts": round(sum(rates) / len(rates), 1) if rates else None,
+        "peakWatts": round(max(rates), 1) if rates else None,
+        "perHour": round(used / (awake / 3600), 1) if used > 0 else 0.0,
+        "points": downsample([(t, v, DISCHARGING) for t, v in pts], 160),
+    }
+
+print(json.dumps({
+    "now": {
+        "time": now, "percent": round(percent), "onBattery": on_battery, "state": state,
+        "watts": round(watts, 1), "volts": round(volt / 1e6, 2) if volt else None,
+        "health": round(100 * energy_full / energy_design) if energy_design else None,
+    },
+    "history": downsample(day, 180),
+    "session": session,
+}))

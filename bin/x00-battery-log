@@ -1,0 +1,29 @@
+#!/bin/bash
+# One line per minute (x00-battery-log.timer): "<epoch> <on AC 0|1> <percent> <screen on 0|1>"
+# into ~/.local/state/x00/battery.log, for the battery panel's session stats.
+# Minutes with no line mean the laptop was asleep. Kept to 8 days.
+set -u
+log="${XDG_STATE_HOME:-$HOME/.local/state}/x00/battery.log"
+ps=/sys/class/power_supply
+mkdir -p "$(dirname "$log")"
+
+ac=0
+for s in "$ps"/*; do
+  [[ -r $s/type && $(<"$s/type") == Mains && -r $s/online ]] || continue
+  [[ $(<"$s/online") == 1 ]] && ac=1 && break
+done
+pct=$(cat "$ps"/BAT*/capacity 2>/dev/null | head -1)
+[[ $pct =~ ^[0-9]+$ ]] || exit 0
+
+screen=1
+if out=$(hyprctl monitors -j 2>/dev/null); then
+  [[ $(jq '[.[] | select(.dpmsStatus == true)] | length' <<<"$out") -gt 0 ]] || screen=0
+fi
+
+printf '%s %s %s %s\n' "$(date +%s)" "$ac" "$pct" "$screen" >>"$log"
+
+# Trim to the last 8 days once the file passes ~12000 lines.
+if (( $(wc -l <"$log") > 12000 )); then
+  cutoff=$(( $(date +%s) - 8 * 86400 ))
+  awk -v c="$cutoff" '$1 >= c' "$log" >"$log.tmp" && mv "$log.tmp" "$log"
+fi

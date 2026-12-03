@@ -1,0 +1,146 @@
+# AGENTS.md — working on the x00 setup
+
+A guide for AI coding agents (and humans) changing this machine or this repo.
+Read it before editing anything.
+
+## What this is
+
+- **Base:** Omarchy 4.5 on Arch Linux. Hyprland 0.56 with a **Lua** config.
+  The bar, panels and notifications are one Quickshell process (`omarchy-shell`).
+- **Hardware it was tuned on:** HP EliteBook 830 G7, i5-10310U, Intel UHD
+  (Comet Lake GT2), 1920×1080 60 Hz at scale 1.25.
+- **This repo** holds only the user-owned overrides. Omarchy itself lives in
+  `/usr/share/omarchy` and is updated by its package.
+
+## Golden rules
+
+1. **Never edit `/usr/share/omarchy/`.** Reading it is encouraged; that's how
+   you learn what to override. Package updates overwrite it.
+2. **The live system is the source of truth.** Change files in `$HOME`, verify
+   on the machine, then run `./capture.sh`, review `git diff`, and commit.
+   Never edit the repo copy first.
+3. **Secrets and personal data never enter the repo.**
+   - Wallhaven API key: `~/.config/x00/wallhaven.key` (mode 600) and
+     `~/.config/aether/wallhaven.json`. Neither is in `MANIFEST`.
+     `capture.sh` aborts if the key appears anywhere in the repo.
+   - `capture.sh` replaces the world-clock cities, people and coordinates in
+     `shell.json` with neutral examples. Keep that scrub if you touch it.
+   - Screenshots: stage them on an empty workspace. Check every image for
+     notifications, chats, browser tabs and process lists before committing.
+4. **Measure performance.** The shell must idle near 0% CPU. A bar visualizer
+   once cost ~70% of a core and was removed. Measure with `/proc/<pid>/stat`
+   deltas, not by eye.
+5. **Ask before anything outward-facing or destructive:** pushing this public
+   repo, uninstalling packages, deleting user files (prefer `gio trash`).
+
+## Where things live (see `MANIFEST` for the full map)
+
+| Live path | Purpose |
+| --- | --- |
+| `~/.config/hypr/hyprland.lua` | Render scheduling, Smooth mode blur hook, Zen → workspace 2 |
+| `~/.config/hypr/bindings.lua` | Every shortcut change, commented with what it replaced |
+| `~/.config/hypr/input.lua` | Natural scrolling |
+| `~/.config/hypr/autostart.lua` | Update prompt at login |
+| `~/.config/omarchy/shell.json` | Bar layout, idle (screensaver/lock), dock pins |
+| `~/.config/omarchy/extensions/omarchy-menu.jsonc` | Menu relabels/hides |
+| `~/.config/omarchy/branding/*.txt` | x00 art for About and the screensaver |
+| `~/.config/omarchy/plugins/x00-spotify/` | Spotify bar widget + F17 panel |
+| `~/.config/omarchy/plugins/x00.power/` | Clone of Omarchy's battery panel + switches and timers |
+| `~/.config/omarchy/plugins/x00.tray/` | Clone of the tray: always expanded, Claude icon left-click → menu |
+| `~/.config/omarchy/plugins/x00-menu-button/` | "x00" text button that opens the Omarchy menu |
+| `~/.config/x00/branding/make-x00-art.py` | Generates the x00 text art + logo PNG |
+| `~/.config/x00/idle.json` | Screen-off / sleep timers (0 = never) |
+| `~/.local/bin/x00-*` | Helper scripts (see below) |
+| `~/.config/systemd/user/x00-cleanup-caches.*` | Cache trim 3 min after login |
+
+### Helper scripts
+
+| Script | Does |
+| --- | --- |
+| `x00-wall [sfw\|nsfw\|sketchy\|local\|<file>] [words]` | wallhaven image → `aether --generate` → `omarchy theme set` |
+| `x00-update-all` | One confirmation, then `omarchy update -y`, firmware, cleanup, reboot check |
+| `x00-update-prompt` | Waits for network at login, opens one floating terminal running the above |
+| `x00-cleanup-caches [--dry-run]` | Deletes `~/.cache` files unused 14+ days (skips Spotify) |
+| `x00-smooth-mode on\|off\|toggle\|status` | Performance profile on battery + blur off; restores on off |
+| `x00-screensaver-delay [secs]` | Reads/sets `idle.screensaver` in shell.json |
+| `x00-idle-timers [screen-off\|sleep <secs>]` | Reads/sets `~/.config/x00/idle.json` |
+| `x00-focus-last` | Focus the previous window (Super+Tab) |
+| `x00-sync-boot-theme [--force\|--hook]` | Recolour boot splash + login (Plymouth/SDDM) to the active theme |
+| `x00-battery-log` | Run every minute by `x00-battery-log.timer`: `epoch ac percent screen` to `~/.local/state/x00/battery.log` (8 days) |
+| `x00-battery-stats` | JSON for the battery panel graphs: UPower charge/rate history, journal suspends and shutdowns, the minute log |
+
+The battery panel graphs are QML `Canvas`es painted once per refresh: on open,
+then every 60 s while open. Keep it that way; no animations in the bar.
+
+## Themes reach everything
+
+- `omarchy theme set` (also used by Aether) recolours Omarchy's apps.
+- The x00 plugins read `qs.Commons` colours live, so they never hard-code colours.
+  Keep it that way.
+- fastfetch colours the x00 art from the terminal palette.
+- Boot splash and login need sudo and a ~30 s boot-image rebuild, so
+  `~/.config/omarchy/hooks/theme-set.d/x00-sync-boot-theme` applies them at once
+  only when sudo needs no password; otherwise it marks them pending.
+  `~/.config/omarchy/hooks/post-update.d/x00-sync-boot-theme` applies pending
+  changes inside the update's sudo session. Set `X00_SKIP_BOOT_SYNC=1` while
+  testing many themes in a row.
+- The default theme is Omarchy **Vantablack**. Restore it after experiments:
+  `omarchy theme set vantablack`.
+
+## Testing x00-wall
+
+- SFW: run `x00-wall sfw <words>` on an empty workspace with notifications
+  silenced (`omarchy-shell notifications toggleDnd`), screenshot, review, then
+  restore Vantablack.
+- NSFW: test **privately only**. Query the API, download into a temp dir,
+  `aether --generate <img> --no-apply --output <tmp>/out` (create `out` first),
+  check `colors.toml`, then delete everything. Never apply it to the screen,
+  view it, or add it to the repo.
+
+## How to verify changes
+
+```bash
+hyprctl reload && hyprctl configerrors          # Hyprland Lua: must print nothing
+omarchy plugin validate ~/.config/omarchy/plugins/<dir>
+omarchy restart shell                            # after plugin edits (see pitfalls)
+omarchy menu keybindings --print                 # what's actually bound
+bash -n ~/.local/bin/x00-*                       # script syntax
+quickshell log -i <instance> -t 300 | grep -iE 'x00|TypeError|ReferenceError'
+```
+
+## Pitfalls learned the hard way
+
+- **Lua Hyprland:** `hyprctl keyword` does not work. Use
+  `hyprctl eval 'hl.config({...})'` for live changes and
+  `hyprctl dispatch '<Lua dispatcher>'` (for example `hl.dsp.focus({ window = "address:0x…" })`).
+- **Don't probe dispatchers blindly.** `hl.dsp.dpms()` toggled the screen off.
+  `hl.dsp.window.kill()` force-kills the active window, so test it only on a
+  throwaway window and check focus first.
+- **Plugin hot-reload leaves stale instances.** After a series of plugin edits,
+  `omarchy shell toggle` can reach an old copy. `omarchy restart shell` fixes it.
+- **IPC timeout:** `omarchy plugin clone/enable` and `omarchy bar set` can
+  exceed the default 2 s IPC timeout and half-apply. Prefix
+  `OMARCHY_SHELL_IPC_TIMEOUT=20s`.
+- **Menu extension overrides replace the whole row.** Repeat `icon` and
+  `label` from `/usr/share/omarchy/default/omarchy/omarchy-menu.jsonc`, or the
+  row shows its raw id. Those lines contain private-use icon glyphs that exact
+  text-replace tools can't match, so edit with a script.
+- **Preinstalled shortcuts** are switched off by
+  `~/.local/state/omarchy/preinstalls-removed`. Check what's live with
+  `omarchy menu keybindings --print`, not the default binding files.
+- **Aether's CLI never sends the wallhaven API key,** so NSFW search returns SFW.
+  `x00-wall` calls the API itself, with the key in an `X-API-Key` header.
+- **`pgrep -f` matches its own shell.** Use `pgrep -f "[p]attern"` or exact names.
+- **Third-party bar widgets get a facade `bar`,** not the real bar. No
+  `barHidden` and no first-party services. Clone first-party plugins with
+  `omarchy plugin clone <id>` rather than reaching into them.
+- **Spotify runs natively on Wayland** via `~/.config/spotify-flags.conf`; its
+  window class is lowercase `spotify`.
+
+## Adding something new
+
+1. Find the stock behaviour in `/usr/share/omarchy` (bindings, helpers, plugins).
+2. Override it in the matching user file. Comment what it replaced and why.
+3. Verify (above). Measure CPU if it runs in the background.
+4. New file? Add a line to `MANIFEST`.
+5. `./capture.sh` → review `git diff` → commit.

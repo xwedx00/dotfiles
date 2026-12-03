@@ -1,0 +1,15 @@
+{
+  "spotify.nothingPlaying": "Nothing playing",
+  "spotify.notRunning": "Spotify is not running",
+  "spotify.starting": "Starting Spotify…",
+  "spotify.previous": "Previous",
+  "spotify.next": "Next",
+  "spotify.playPause": "Play / pause",
+  "spotify.shuffleOn": "Shuffle on",
+  "spotify.shuffleOff": "Shuffle off",
+  "spotify.repeatOff": "Repeat off",
+  "spotify.repeatAll": "Repeat all",
+  "spotify.repeatOne": "Repeat one",
+  "spotify.keyHints": "←/→ track  ·  ↑ repeat  ·  ↓ shuffle  ·  Space play/pause",
+  "spotify.startHint": "Space starts Spotify  ·  press F17 twice to open it"
+}
