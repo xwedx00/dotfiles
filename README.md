@@ -77,7 +77,7 @@
 
 **One-prompt maintenance.** After login, once the network is up, a single floating window asks whether to update. Yes runs pacman `-Syu`, AUR, Omarchy migrations, mise tools and firmware, then cleans orphans, the package cache, AUR build dirs, old tool versions and old logs. Unused caches are also trimmed a few minutes after every login.
 
-**Your last 5 wallpapers, one double-click away.** Double-click the empty desktop and Omarchy's picker shows the theme's own backgrounds plus the last 5 wallpapers you used, SFW or NSFW. Pick one and the whole theme comes back with it. Stored as hard links (no extra space); Omarchy's own wallpapers are never touched.
+**Your last 5 wallpapers, one double-click away.** Double-click the empty desktop and Omarchy's picker shows the theme's own backgrounds plus the last 5 wallpapers you used, SFW or NSFW. Pick one and the whole theme comes back with it. First in, first out: picking an old one never reshuffles the list, and the wallpaper you were just using is never the one pushed out. Stored as hard links (no extra space); Omarchy's own wallpapers are never touched.
 
 **A bar you can always read.** Whenever the wallpaper or theme changes, the strip behind the bar is measured (never shown): if it's too close in brightness to the bar's text (a light sky behind light text, say), the bar gets a 50% tint of the theme background; on a dark top it stays see-through.
 
