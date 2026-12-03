@@ -6,6 +6,9 @@
 #   x00-sync-boot-theme --force  apply regardless
 #   x00-sync-boot-theme --hook   from the theme-set hook: apply now only if
 #                                sudo needs no password, else mark pending
+#   x00-sync-boot-theme --check  exit 0 if already in sync, 1 if not
+#
+# Also run before Shutdown/Restart by x00-power-action when out of sync.
 #
 # Pending changes are applied by the post-update hook (inside omarchy update's
 # sudo session, so no extra password prompt). Rebuilding the boot image takes
@@ -26,7 +29,15 @@ bg=$(pick background); fg=$(pick foreground)
 want="$bg $fg"
 mkdir -p "$state_dir"
 
-if [[ $mode != --force && -f $state && $(<"$state") == "$want" ]]; then
+in_sync=0
+[[ -f $state && $(<"$state") == "$want" ]] && in_sync=1
+
+# --check: exit 0 when the boot screen already matches the theme, 1 when not.
+if [[ $mode == --check ]]; then
+  (( in_sync )) && exit 0 || exit 1
+fi
+
+if [[ $mode != --force ]] && (( in_sync )); then
   rm -f "$pending"
   exit 0
 fi

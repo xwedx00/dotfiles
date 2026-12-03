@@ -73,7 +73,7 @@
 
 **A battery panel that does more.** Two graphs: your charge over the last 24 hours, and the current (or last) unplugged session. Alongside them: level then → now, screen-on vs screen-off time, time asleep or powered off, drain per awake hour, average/peak/live watts, voltage and battery health. Built from UPower's history, the journal and a ~35 ms once-a-minute logger, and drawn only while the panel is open. Plus the screensaver toggle and delay, Stay awake, screen-off and sleep timers, and **Smooth mode**: performance profile on battery and no glass blur, for butter-smooth scrolling on an Intel UHD iGPU. Timers never change with the power profile.
 
-**Wallpaper → whole theme.** `Super+Shift+W` pulls a random wallpaper from wallhaven's **top list of the past month** and Aether turns it into a full Omarchy theme: terminal, bar, Hyprland borders, btop, VS Code, Discord (Vencord) and more. OKLab median-cut extraction in `normal` mode, with a readability pass. SFW draws only SFW wallpapers from the General and Anime categories; `Super+Shift+Alt+W` is the NSFW variant: sketchy and NSFW wallpapers from all three categories. The modern replacement for the old pywal script.
+**Wallpaper → whole theme.** `Super+Shift+W` pulls a random wallpaper from wallhaven's **top list of the past month** and Aether turns it into a full Omarchy theme: terminal, bar, Hyprland borders, btop, VS Code, Discord (Vencord) and more. OKLab median-cut extraction in `normal` mode, with a readability pass. SFW draws only SFW wallpapers from the General and Anime categories; `Super+Shift+Alt+W` is the NSFW variant: sketchy and NSFW wallpapers from all three categories. If a pick fails (network, or an image too big for Aether), it quietly tries once more before telling you. The modern replacement for the old pywal script.
 
 **One-prompt maintenance.** After login, once the network is up, a single floating window asks whether to update. Yes runs pacman `-Syu`, AUR, Omarchy migrations, mise tools and firmware, then cleans orphans, the package cache, AUR build dirs, old tool versions and old logs. Unused caches are also trimmed a few minutes after every login.
 
@@ -102,7 +102,7 @@
 
 <sub>Wallpapers from wallhaven: <code>lmymd2</code>, <code>x15xdo</code>, <code>gj2mxd</code>. The NSFW key works the same way; no examples here, for obvious reasons.</sub>
 
-Any theme you make or pick (Aether, `omarchy theme set`, the theme menu) reaches everything: Omarchy recolours its apps, the four x00 plugins read the live theme colours, fastfetch colours the x00 mark from the terminal palette, and a `theme-set` hook queues the boot splash and login screen to match.
+Any theme you make or pick (Aether, `omarchy theme set`, the theme menu) reaches everything: Omarchy recolours its apps, the four x00 plugins read the live theme colours, fastfetch colours the x00 mark from the terminal palette, and the boot splash and login screen catch up automatically: straight away when sudo is passwordless, otherwise at your next update or, at the latest, when you Shutdown/Restart (one password prompt, only if they're out of date).
 
 <br>
 
