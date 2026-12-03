@@ -136,6 +136,13 @@ quickshell log -i <instance> -t 300 | grep -iE 'x00|TypeError|ReferenceError'
 - **Preinstalled shortcuts** are switched off by
   `~/.local/state/omarchy/preinstalls-removed`. Check what's live with
   `omarchy menu keybindings --print`, not the default binding files.
+- **Aether refuses images over 40 MP** (or over 16384 px a side, or 50 MB):
+  "unsafe image dimensions". wallhaven top lists contain such uploads, so
+  `x00-wall` filters on the API's `dimension_x/y` and `file_size` before
+  picking.
+- **x00-wall retries once silently** (fresh pick) on any failure; only the
+  second failure notifies. It runs from `main()`, so editing the script can't
+  break a run in progress (bash reads scripts as it goes).
 - **Aether's CLI never sends the wallhaven API key,** so NSFW search returns SFW.
   `x00-wall` calls the API itself, with the key in an `X-API-Key` header.
 - **`pgrep -f` matches its own shell.** Use `pgrep -f "[p]attern"` or exact names.
