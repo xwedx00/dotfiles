@@ -6,6 +6,7 @@
 #   x00-wall nsfw [words]     random NSFW wallhaven image            (Super+Shift+Alt+W)
 #   x00-wall sketchy [words]  random "sketchy" wallhaven image
 #
+# SFW: General + Anime. NSFW: Anime + People. Sketchy: all categories.
 # wallhaven picks come only from the past month's top list (topRange=1M),
 # a random page of it and a random wallpaper on that page.
 #   x00-wall local            random image from ~/Pictures/Wallpapers
@@ -34,7 +35,7 @@ exec 9>"${XDG_RUNTIME_DIR:-/tmp}/x00-wall.lock"
 flock -n 9 || { notify "Already changing the wallpaper…"; exit 0; }
 
 fetch_wallhaven() {
-  local purity=$1 query=${2:-} key="" json id url ext out
+  local purity=$1 categories=$2 query=${3:-} key="" json id url ext out
   [[ -r $key_file ]] && key=$(<"$key_file")
   if [[ $purity != 100 && -z $key ]]; then
     fail "NSFW/sketchy needs your wallhaven API key in $key_file"
@@ -47,7 +48,7 @@ fetch_wallhaven() {
   # fixed ranking, so pick a random page of it, then a random wallpaper there.
   search() {
     curl -fsS --max-time 20 -G "https://wallhaven.cc/api/v1/search" "${headers[@]}" \
-      --data-urlencode "q=$query" -d categories=111 -d "purity=$purity" \
+      --data-urlencode "q=$query" -d "categories=$categories" -d "purity=$purity" \
       -d sorting=toplist -d topRange=1M -d atleast=1920x1080 -d ratios=16x9,16x10 -d "page=$1"
   }
   json=$(search 1) || fail "Couldn't reach wallhaven (offline or rate-limited)."
@@ -65,7 +66,7 @@ fetch_wallhaven() {
   [[ $id =~ ^[a-z0-9]+$ ]] || fail "Unexpected wallhaven id."
   # X00_WALL_DRY=1: report the pick (page of the toplist + id) and stop.
   if [[ ${X00_WALL_DRY:-0} == 1 ]]; then
-    echo "purity=$purity toplist=1M page=$page/$last id=$id" >&2
+    echo "purity=$purity categories=$categories toplist=1M page=$page/$last id=$id" >&2
     exit 0
   fi
 
@@ -85,9 +86,10 @@ fetch_wallhaven() {
 }
 
 case "${1:-sfw}" in
-  sfw) img=$(fetch_wallhaven 100 "${*:2}") ;;
-  sketchy) img=$(fetch_wallhaven 010 "${*:2}") ;;
-  nsfw) img=$(fetch_wallhaven 001 "${*:2}") ;;
+  # Categories bitmask: General / Anime / People.
+  sfw) img=$(fetch_wallhaven 100 110 "${*:2}") ;;      # general + anime
+  sketchy) img=$(fetch_wallhaven 010 111 "${*:2}") ;;  # all
+  nsfw) img=$(fetch_wallhaven 001 011 "${*:2}") ;;     # anime + people
   local)
     mkdir -p "$local_dir"
     img=$(find "$local_dir" -maxdepth 2 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) | shuf -n 1)

@@ -91,6 +91,8 @@ then every 60 s while open. Keep it that way; no animations in the bar.
 
 - Picks come only from wallhaven's past-month top list (`sorting=toplist`,
   `topRange=1M`), a random page and then a random wallpaper, for SFW and NSFW.
+- Categories (General/Anime/People bitmask): SFW `110` (general + anime),
+  NSFW `011` (anime + people), sketchy `111`. The owner chose these; keep them.
 - `X00_WALL_DRY=1 x00-wall sfw|nsfw` prints the pick (page/id) and changes
   nothing. Use it to test search without downloading or applying.
 - SFW: run `x00-wall sfw <words>` on an empty workspace with notifications
