@@ -43,3 +43,4 @@ bin/x00-battery-log                           .local/bin/x00-battery-log
 bin/x00-battery-stats                         .local/bin/x00-battery-stats
 config/systemd/user/x00-battery-log.service   .config/systemd/user/x00-battery-log.service
 config/systemd/user/x00-battery-log.timer     .config/systemd/user/x00-battery-log.timer
+bin/x00-power-action                          .local/bin/x00-power-action

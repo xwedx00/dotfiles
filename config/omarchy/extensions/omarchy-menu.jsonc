@@ -46,4 +46,9 @@
   "learn.tmux-keybindings": {"icon": "", "label": "Tmux", "action": "omarchy-menu-tmux-keybindings", "when": "false"},
   "learn.herdr-keybindings": {"icon": "", "label": "Herdr", "action": "omarchy-menu-herdr-keybindings", "when": "false"},
   "update.config.tmux": {"icon": "", "label": "Tmux", "action": "omarchy-launch-floating-terminal-with-presentation omarchy-refresh-tmux", "when": "false"},
+
+  // Shutdown / Reboot: bring the boot splash + login screen in line with the
+  // theme first if they're out of date (x00-power-action), then continue.
+  "system.shutdown": {"icon": "󰐥", "label": "Shutdown", "action": "\"$HOME/.local/bin/x00-power-action\" shutdown"},
+  "system.reboot": {"icon": "󰜉", "label": "Reboot", "action": "\"$HOME/.local/bin/x00-power-action\" reboot"},
 }

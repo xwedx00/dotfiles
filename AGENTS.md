@@ -65,7 +65,8 @@ Read it before editing anything.
 | `x00-screensaver-delay [secs]` | Reads/sets `idle.screensaver` in shell.json |
 | `x00-idle-timers [screen-off\|sleep <secs>]` | Reads/sets `~/.config/x00/idle.json` |
 | `x00-focus-last` | Focus the previous window (Super+Tab) |
-| `x00-sync-boot-theme [--force\|--hook]` | Recolour boot splash + login (Plymouth/SDDM) to the active theme |
+| `x00-power-action shutdown\|reboot` | Menu Shutdown/Reboot: if `x00-sync-boot-theme --check` fails, a floating terminal applies it (password) before continuing. `X00_POWER_TEST=1` prints instead of acting. **Never test without it.** |
+| `x00-sync-boot-theme [--force\|--hook\|--check]` | Recolour boot splash + login (Plymouth/SDDM) to the active theme |
 | `x00-battery-log` | Run every minute by `x00-battery-log.timer`: `epoch ac percent screen` to `~/.local/state/x00/battery.log` (8 days) |
 | `x00-battery-stats` | JSON for the battery panel graphs: UPower charge/rate history, journal suspends and shutdowns, the minute log |
 

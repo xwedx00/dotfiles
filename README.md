@@ -102,7 +102,7 @@
 
 <sub>Wallpapers from wallhaven: <code>lmymd2</code>, <code>x15xdo</code>, <code>gj2mxd</code>. The NSFW key works the same way; no examples here, for obvious reasons.</sub>
 
-Any theme you make or pick (Aether, `omarchy theme set`, the theme menu) reaches everything: Omarchy recolours its apps, the four x00 plugins read the live theme colours, fastfetch colours the x00 mark from the terminal palette, and a `theme-set` hook queues the boot splash and login screen to match.
+Any theme you make or pick (Aether, `omarchy theme set`, the theme menu) reaches everything: Omarchy recolours its apps, the four x00 plugins read the live theme colours, fastfetch colours the x00 mark from the terminal palette, and the boot splash and login screen catch up automatically: straight away when sudo is passwordless, otherwise at your next update or, at the latest, when you Shutdown/Restart (one password prompt, only if they're out of date).
 
 <br>
 
