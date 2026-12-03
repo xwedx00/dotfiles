@@ -47,3 +47,4 @@ bin/x00-power-action                          .local/bin/x00-power-action
 bin/x00-bar-tint                              .local/bin/x00-bar-tint
 config/systemd/user/x00-bar-tint.service     .config/systemd/user/x00-bar-tint.service
 config/systemd/user/x00-bar-tint.path        .config/systemd/user/x00-bar-tint.path
+bin/x00-wall-history                          .local/bin/x00-wall-history

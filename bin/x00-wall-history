@@ -1,0 +1,88 @@
+#!/bin/bash
+# The last 5 wallpapers you used (wallhaven SFW/NSFW, theme backgrounds, your
+# own), shown in the desktop double-click picker next to the current theme's
+# own backgrounds.
+#
+#   x00-wall-history          record the current wallpaper and refresh links
+#   x00-wall-history --list   print the history, newest first
+#
+# Runs on every wallpaper/theme change (x00-bar-tint.path → service).
+#
+# History: ~/.local/share/x00/wallpaper-history, hard links (no extra disk
+# space; they survive Aether replacing its copy and x00-wall's pruning). A
+# wallpaper used again moves to the front instead of being stored twice.
+#
+# Picker: Omarchy's switcher lists the theme's backgrounds plus
+# ~/.config/omarchy/backgrounds/<theme>/. This script only adds and removes
+# its own "x00-recent-*" links there; theme backgrounds and anything else in
+# those folders are never touched.
+#
+# Picking a history wallpaper re-themes from it with x00-wall, so its colours
+# come back too (set X00_HISTORY_RETHEME=0 to just set the wallpaper).
+set -u
+keep=5
+hist="$HOME/.local/share/x00/wallpaper-history"
+extras="$HOME/.config/omarchy/backgrounds"
+state="$HOME/.local/state/omarchy/current"
+mkdir -p "$hist"
+
+if [[ ${1:-} == --list ]]; then
+  ls -1t "$hist"
+  exit 0
+fi
+
+theme=$(cat "$state/theme.name" 2>/dev/null)
+bg=$(readlink -f "$state/background" 2>/dev/null)
+
+link_into_picker() {
+  # Drop our links from every theme's extras folder, then link the history
+  # into the current theme's one.
+  find "$extras" -mindepth 2 -maxdepth 2 -name 'x00-recent-*' -type l -delete 2>/dev/null
+  [[ -n $theme ]] || return 0
+  mkdir -p "$extras/$theme"
+  # Skip history entries the theme already shows (no duplicates), but never
+  # the link the desktop is using right now.
+  local f in_use theme_sums
+  in_use=$(readlink "$state/background" 2>/dev/null)
+  theme_sums=$(find "$state/theme/backgrounds/" -maxdepth 1 -type f -exec sha1sum {} + 2>/dev/null | cut -c1-12)
+  while IFS= read -r f; do
+    local link="$extras/$theme/x00-recent-$f"
+    if [[ $link != "$in_use" ]] && grep -qx "${f%%-*}" <<<"$theme_sums"; then
+      continue
+    fi
+    ln -sfn "$hist/$f" "$link"
+  done < <(ls -1t "$hist")
+}
+
+if [[ -f $bg ]]; then
+  mime=$(file -b --mime-type "$bg")
+  if [[ $mime == image/* && $mime != image/gif ]]; then
+    from_history=0
+    [[ $bg == "$hist"/* ]] && from_history=1
+
+    sum=$(sha1sum "$bg" | cut -c1-12)
+    existing=$(ls -1 "$hist" | grep -m1 "^$sum-" || true)
+    if [[ -n $existing ]]; then
+      touch "$hist/$existing"
+    else
+      base=$(basename "$bg")
+      name="$sum-$base"
+      ln "$bg" "$hist/$name" 2>/dev/null || cp "$bg" "$hist/$name"
+      touch "$hist/$name"
+    fi
+    # Keep the newest $keep.
+    ls -1t "$hist" | tail -n +$((keep + 1)) | while IFS= read -r old; do rm -f "$hist/$old"; done
+
+    # Picked from the history: rebuild the theme from it (unless its colours
+    # are already the current Aether theme's).
+    if (( from_history )) && [[ ${X00_HISTORY_RETHEME:-1} == 1 ]]; then
+      aether_bg=$(find "$HOME/.config/omarchy/themes/aether/backgrounds" -maxdepth 1 -type f 2>/dev/null | head -1)
+      if [[ -z $aether_bg || $theme != aether || $(sha1sum "$aether_bg" | cut -c1-12) != "$sum" ]]; then
+        link_into_picker
+        exec "$HOME/.local/bin/x00-wall" "$bg"
+      fi
+    fi
+  fi
+fi
+
+link_into_picker

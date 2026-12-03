@@ -1,9 +1,13 @@
 [Unit]
-Description=x00: tint the top bar when the wallpaper behind it is too light (or dark) to read
+Description=x00: wallpaper history (last 5) + top bar tint, on every wallpaper/theme change
 
 [Service]
 Type=oneshot
 # Let a theme switch finish writing before measuring.
 ExecStartPre=/bin/sleep 2
+# Record the wallpaper in the 5-slot history (and re-theme if one was picked
+# from it), then check whether the bar needs its tint.
+ExecStart=%h/.local/bin/x00-wall-history
 ExecStart=%h/.local/bin/x00-bar-tint
+TimeoutStartSec=180
 Nice=10
