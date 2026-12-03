@@ -73,7 +73,7 @@
 
 **A battery panel that does more.** Two graphs: your charge over the last 24 hours, and the current (or last) unplugged session. Alongside them: level then → now, screen-on vs screen-off time, time asleep or powered off, drain per awake hour, average/peak/live watts, voltage and battery health. Built from UPower's history, the journal and a ~35 ms once-a-minute logger, and drawn only while the panel is open. Plus the screensaver toggle and delay, Stay awake, screen-off and sleep timers, and **Smooth mode**: performance profile on battery and no glass blur, for butter-smooth scrolling on an Intel UHD iGPU. Timers never change with the power profile.
 
-**Wallpaper → whole theme.** `Super+Shift+W` pulls a random wallpaper from wallhaven's **top list of the past month** and Aether turns it into a full Omarchy theme: terminal, bar, Hyprland borders, btop, VS Code, Discord (Vencord) and more. OKLab median-cut extraction in `normal` mode, with a readability pass. SFW draws from the General and Anime categories; `Super+Shift+Alt+W` is the NSFW variant, from Anime and People. The modern replacement for the old pywal script.
+**Wallpaper → whole theme.** `Super+Shift+W` pulls a random wallpaper from wallhaven's **top list of the past month** and Aether turns it into a full Omarchy theme: terminal, bar, Hyprland borders, btop, VS Code, Discord (Vencord) and more. OKLab median-cut extraction in `normal` mode, with a readability pass. SFW draws only SFW wallpapers from the General and Anime categories; `Super+Shift+Alt+W` is the NSFW variant: sketchy and NSFW wallpapers from all three categories. The modern replacement for the old pywal script.
 
 **One-prompt maintenance.** After login, once the network is up, a single floating window asks whether to update. Yes runs pacman `-Syu`, AUR, Omarchy migrations, mise tools and firmware, then cleans orphans, the package cache, AUR build dirs, old tool versions and old logs. Unused caches are also trimmed a few minutes after every login.
 
@@ -121,7 +121,7 @@ Only the changes from stock Omarchy. `Super+K` shows the full list.
 | `Super + Shift + A / D` | Flip / swap the split |
 | `Super + Alt + L` | Cycle workspace layout |
 | `Super + Shift + W` | Random wallpaper + theme (SFW) |
-| `Super + Shift + Alt + W` | Random wallpaper + theme (NSFW) |
+| `Super + Shift + Alt + W` | Random wallpaper + theme (sketchy/NSFW) |
 | `F17` | Spotify panel (twice: the app) |
 | Touchpad | Natural scrolling |
 
