@@ -1,0 +1,101 @@
+#!/bin/bash
+# Keep the top bar readable on any wallpaper: if the strip of wallpaper behind
+# the bar is too close in brightness to the bar's text, put a 50% tint of the
+# theme's background behind the bar; otherwise leave the bar in your normal
+# mode (none / glassy / opaque, whatever you picked).
+#
+#   x00-bar-tint            check the current wallpaper and apply
+#   x00-bar-tint --dry-run  print the measurement and the decision only
+#
+# Runs on every wallpaper change (x00-bar-tint.path watches the current
+# background). Video/animated backgrounds are left alone. The image is only
+# measured, never shown.
+#
+# Mechanics: Omarchy's bar modes are none, glassy (max 35%) and opaque. The
+# tint is opaque mode with [bar] background-alpha = 0.5 in
+# ~/.config/omarchy/shell.toml, which the shell reloads live.
+set -u
+
+dry=0
+[[ ${1:-} == --dry-run ]] && dry=1
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/x00"
+mode_file="$state_dir/bar-mode"          # your normal bar mode
+tinted_file="$state_dir/bar-tinted"      # present while we tint
+toml="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.toml"
+colors="$HOME/.local/state/omarchy/current/theme/colors.toml"
+img=${X00_BAR_TINT_IMAGE:-$(readlink -f "$HOME/.local/state/omarchy/current/background" 2>/dev/null)}  # override: testing only
+mkdir -p "$state_dir"
+
+current_mode() { omarchy bar background 2>/dev/null || echo none; }
+
+# Remember your normal mode the first time, and whenever you change it yourself.
+if [[ ! -f $tinted_file ]]; then
+  m=$(current_mode)
+  [[ $m =~ ^(none|glassy|opaque)$ ]] && printf '%s\n' "$m" >"$mode_file"
+fi
+normal=$(cat "$mode_file" 2>/dev/null || echo none)
+
+# Already opaque by your own choice: nothing to do.
+if [[ $normal == opaque ]]; then
+  (( dry )) && echo "normal mode is opaque: no tint needed"
+  exit 0
+fi
+
+need=0
+reason="no still wallpaper"
+if [[ -f $img && $(file -b --mime-type "$img") == image/* && $(file -b --mime-type "$img") != image/gif ]]; then
+  # The strip behind the bar: top 4% of the wallpaper as it fills the screen.
+  strip=$(mktemp --suffix=.png)
+  trap 'rm -f "$strip"' EXIT
+  if magick -define jpeg:size=1920x1080 "$img[0]" -resize 1920x1080^ -gravity center -extent 1920x1080 \
+       -gravity north -crop 1920x44+0+0 +repage -resize 480x11! -colorspace Gray "$strip" 2>/dev/null; then
+    mean=$(magick "$strip" -format "%[fx:mean]" info:)
+    bright=$(magick "$strip" -threshold 70% -format "%[fx:mean]" info:)
+    dark=$(magick "$strip" -negate -threshold 70% -format "%[fx:mean]" info:)
+
+    fg=$(sed -n 's/^foreground *= *"\(#[0-9A-Fa-f]\{6\}\)".*/\1/p' "$colors" | head -1)
+    fgl=$(magick -size 1x1 "xc:${fg:-#ffffff}" -colorspace Gray -format "%[fx:mean]" info:)
+
+    # Light text needs a darker strip; dark text (light themes) a lighter one.
+    need=$(awk -v m="$mean" -v b="$bright" -v d="$dark" -v f="$fgl" 'BEGIN {
+      if (f >= 0.5) print (m > 0.45 || b > 0.30) ? 1 : 0
+      else          print (m < 0.55 || d > 0.30) ? 1 : 0 }')
+    reason=$(printf 'strip brightness %.2f, bright %.0f%%, dark %.0f%%, text %.2f' "$mean" "$(awk -v x="$bright" 'BEGIN{print x*100}')" "$(awk -v x="$dark" 'BEGIN{print x*100}')" "$fgl")
+  fi
+fi
+
+if (( dry )); then
+  echo "$(basename "${img:-none}"): $reason -> $([[ $need == 1 ]] && echo "TINT 50%" || echo "no tint ($normal)")"
+  exit 0
+fi
+
+set_alpha() {  # set_alpha 0.5 | set_alpha (remove)
+  python3 -I - "$toml" "${1:-}" <<'EOF'
+import os, re, sys
+path, alpha = sys.argv[1], sys.argv[2]
+text = open(path).read() if os.path.exists(path) else ""
+marker = "# x00-bar-tint"
+lines = [l for l in text.splitlines() if marker not in l]
+text = "\n".join(lines).rstrip() + "\n" if lines else ""
+if alpha:
+    block = f"background-alpha = {alpha}  {marker}"
+    if re.search(r"^\[bar\]\s*$", text, re.M):
+        text = re.sub(r"^\[bar\]\s*$", "[bar]\n" + block, text, count=1, flags=re.M)
+    else:
+        text += f"\n[bar]  {marker}\n{block}\n"
+# drop an empty [bar] table we created earlier
+text = re.sub(r"\n?\[bar\]  # x00-bar-tint\n(?=\[|\Z)", "\n", text)
+open(path, "w").write(text.rstrip() + "\n")
+EOF
+}
+
+if [[ $need == 1 ]]; then
+  set_alpha 0.5
+  [[ $(current_mode) == opaque ]] || omarchy bar background opaque >/dev/null
+  touch "$tinted_file"
+else
+  set_alpha
+  [[ $(current_mode) == "$normal" ]] || omarchy bar background "$normal" >/dev/null
+  rm -f "$tinted_file"
+fi

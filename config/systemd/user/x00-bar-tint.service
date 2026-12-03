@@ -1,0 +1,9 @@
+[Unit]
+Description=x00: tint the top bar when the wallpaper behind it is too light (or dark) to read
+
+[Service]
+Type=oneshot
+# Let a theme switch finish writing before measuring.
+ExecStartPre=/bin/sleep 2
+ExecStart=%h/.local/bin/x00-bar-tint
+Nice=10
