@@ -77,6 +77,8 @@
 
 **One-prompt maintenance.** After login, once the network is up, a single floating window asks whether to update. Yes runs pacman `-Syu`, AUR, Omarchy migrations, mise tools and firmware, then cleans orphans, the package cache, AUR build dirs, old tool versions and old logs. Unused caches are also trimmed a few minutes after every login.
 
+**A bar you can always read.** Whenever the wallpaper or theme changes, the strip behind the bar is measured (never shown): if it's too close in brightness to the bar's text (a light sky behind light text, say), the bar gets a 50% tint of the theme background; on a dark top it stays see-through.
+
 **x00 everywhere.** Boot splash, login screen, About (fastfetch), screensaver and the bar's menu button. Generated from one script, so it stays consistent, and recoloured with every theme.
 
 **Lean.** No always-on animations: the shell idles at ~0% CPU. Preinstalled apps, web apps and their shortcuts removed.

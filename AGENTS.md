@@ -67,6 +67,7 @@ Read it before editing anything.
 | `x00-focus-last` | Focus the previous window (Super+Tab) |
 | `x00-power-action shutdown\|reboot` | Menu Shutdown/Reboot: if `x00-sync-boot-theme --check` fails, a floating terminal applies it (password) before continuing. `X00_POWER_TEST=1` prints instead of acting. **Never test without it.** |
 | `x00-sync-boot-theme [--force\|--hook\|--check]` | Recolour boot splash + login (Plymouth/SDDM) to the active theme |
+| `x00-bar-tint [--dry-run]` | Run by `x00-bar-tint.path` on any change in `~/.local/state/omarchy/current`: measures the top 4% of the wallpaper vs the bar text colour; tints with opaque mode + `[bar] background-alpha = 0.5` (lines tagged `# x00-bar-tint` in shell.toml), else restores the normal mode saved in `~/.local/state/x00/bar-mode`. `X00_BAR_TINT_IMAGE=<file>` tests another image. Never screenshot the wallpaper to check it (it may be NSFW); use `--dry-run`. |
 | `x00-battery-log` | Run every minute by `x00-battery-log.timer`: `epoch ac percent screen` to `~/.local/state/x00/battery.log` (8 days) |
 | `x00-battery-stats` | JSON for the battery panel graphs: UPower charge/rate history, journal suspends and shutdowns, the minute log |
 

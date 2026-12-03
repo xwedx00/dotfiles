@@ -1,0 +1,8 @@
+[Unit]
+Description=x00: re-check the bar tint whenever the wallpaper or theme changes
+
+[Path]
+PathChanged=%h/.local/state/omarchy/current
+
+[Install]
+WantedBy=default.target

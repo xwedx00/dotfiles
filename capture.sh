@@ -44,6 +44,20 @@ open(p, "w").write(json.dumps(c, indent=2, sort_keys=True, ensure_ascii=False) +
 EOF
 echo "scrubbed world-clock cities in config/omarchy/shell.json"
 
+# The bar tint is live state (x00-bar-tint, per wallpaper): store the normal
+# bar mode and drop the tint lines, so the repo never freezes a tinted bar.
+state="${XDG_STATE_HOME:-$HOME/.local/state}/x00"
+if [[ -f $state/bar-tinted && -s $state/bar-mode ]]; then
+  python3 -I - config/omarchy/shell.json "$(<"$state/bar-mode")" <<'PY'
+import json, sys
+p, mode = sys.argv[1], sys.argv[2]
+c = json.load(open(p)); c.setdefault("bar", {})["background"] = mode
+open(p, "w").write(json.dumps(c, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+PY
+fi
+[[ -f config/omarchy/shell.toml ]] && sed -i '/# x00-bar-tint/d' config/omarchy/shell.toml
+echo "stored the normal bar mode (live bar tint left out)"
+
 # Secret guard: the wallhaven API key must never reach this (public) repo.
 key_file="$HOME/.config/x00/wallhaven.key"
 if [[ -s $key_file ]] && grep -rqF --exclude-dir=.git -- "$(<"$key_file")" .; then
