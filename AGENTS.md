@@ -67,7 +67,7 @@ Read it before editing anything.
 | `x00-focus-last` | Focus the previous window (Super+Tab) |
 | `x00-power-action shutdown\|reboot` | Menu Shutdown/Reboot: if `x00-sync-boot-theme --check` fails, a floating terminal applies it (password) before continuing. `X00_POWER_TEST=1` prints instead of acting. **Never test without it.** |
 | `x00-sync-boot-theme [--force\|--hook\|--check]` | Recolour boot splash + login (Plymouth/SDDM) to the active theme |
-| `x00-wall-history [--list]` | Runs first in `x00-bar-tint.service` on every wallpaper/theme change: hard-links the current wallpaper into `~/.local/share/x00/wallpaper-history` (5 kept, dedupe by hash, reuse moves to front), links them as `x00-recent-*` into `~/.config/omarchy/backgrounds/<theme>/` for the double-click picker (skipping ones the theme already shows, never the link in use), and re-themes via `x00-wall` when one is picked. Only ever deletes its own `x00-recent-*` links and history entries. Test in a sandbox `HOME`, not on the live desktop. |
+| `x00-wall-history [--list]` | Runs first in `x00-bar-tint.service` on every wallpaper/theme change: hard-links the current wallpaper into `~/.local/share/x00/wallpaper-history` (5 kept, FIFO via `.order`, dedupe by hash and wallhaven id, reuse never reorders, the entry in use before a new one (`.current`) is never evicted; don't order by mtime: hard links share it with Aether's copies), links them as `x00-recent-*` into `~/.config/omarchy/backgrounds/<theme>/` for the double-click picker (skipping ones the theme already shows, never the link in use), and re-themes via `x00-wall` when one is picked. Only ever deletes its own `x00-recent-*` links and history entries. Test in a sandbox `HOME`, not on the live desktop. |
 | `x00-bar-tint [--dry-run]` | Run by `x00-bar-tint.path` on any change in `~/.local/state/omarchy/current`: measures the top 4% of the wallpaper vs the bar text colour; tints with opaque mode + `[bar] background-alpha = 0.5` (lines tagged `# x00-bar-tint` in shell.toml), else restores the normal mode saved in `~/.local/state/x00/bar-mode`. `X00_BAR_TINT_IMAGE=<file>` tests another image. Never screenshot the wallpaper to check it (it may be NSFW); use `--dry-run`. |
 | `x00-battery-log` | Run every minute by `x00-battery-log.timer`: `epoch ac percent screen` to `~/.local/state/x00/battery.log` (8 days) |
 | `x00-battery-stats` | JSON for the battery panel graphs: UPower charge/rate history, journal suspends and shutdowns, the minute log |
@@ -97,6 +97,10 @@ then every 60 s while open. Keep it that way; no animations in the bar.
 - Owner's choice, keep it. SFW key: purity `100` (SFW only), categories `110`
   (general + anime). NSFW key: purity `011` (sketchy + NSFW), categories `111`
   (general + anime + people). `x00-wall sketchy`: purity `010`, categories `111`.
+- Never repeats: picked ids go to `~/.local/state/x00/wallhaven-seen` (state,
+  not in the repo) and are filtered out; up to 8 random pages are tried for an
+  unseen one. Dry runs don't record. Going back on purpose is the history
+  picker's job.
 - `X00_WALL_DRY=1 x00-wall sfw|nsfw` prints the pick (page/id) and changes
   nothing. Use it to test search without downloading or applying.
 - SFW: run `x00-wall sfw <words>` on an empty workspace with notifications

@@ -8,9 +8,14 @@
 #
 # Runs on every wallpaper/theme change (x00-bar-tint.path → service).
 #
+# First in, first out: the order lives in .order (oldest first), not in file
+# times. Picking a wallpaper that's already in the history never reorders or
+# duplicates it (matched by content and by wallhaven id). A new wallpaper
+# pushes out the oldest one, except the one you were using right before it,
+# so going back to your oldest entry never loses it.
+#
 # History: ~/.local/share/x00/wallpaper-history, hard links (no extra disk
-# space; they survive Aether replacing its copy and x00-wall's pruning). A
-# wallpaper used again moves to the front instead of being stored twice.
+# space; they survive Aether replacing its copy and x00-wall's pruning).
 #
 # Picker: Omarchy's switcher lists the theme's backgrounds plus
 # ~/.config/omarchy/backgrounds/<theme>/. This script only adds and removes
@@ -22,36 +27,54 @@
 set -u
 keep=5
 hist="$HOME/.local/share/x00/wallpaper-history"
+order="$hist/.order"      # entry names, oldest first
+last="$hist/.current"     # the entry in use after the previous run
 extras="$HOME/.config/omarchy/backgrounds"
 state="$HOME/.local/state/omarchy/current"
 mkdir -p "$hist"
 
+# Keep .order in step with the files: drop missing names, adopt strays
+# (oldest file first) so an older history carries over.
+sync_order() {
+  local tmp f
+  tmp=$(mktemp)
+  [[ -f $order ]] && while IFS= read -r f; do
+    [[ -n $f && -f $hist/$f ]] && ! grep -qxF -- "$f" "$tmp" && printf '%s\n' "$f" >>"$tmp"
+  done <"$order"
+  while IFS= read -r f; do
+    grep -qxF -- "$f" "$tmp" || printf '%s\n' "$f" >>"$tmp"
+  done < <(ls -1tr "$hist")
+  mv "$tmp" "$order"
+}
+sync_order
+
 if [[ ${1:-} == --list ]]; then
-  ls -1t "$hist"
+  tac "$order"
   exit 0
 fi
+
+wid() { grep -o -E 'wallhaven-[a-z0-9]{6}' <<<"$1" | head -1; }
 
 theme=$(cat "$state/theme.name" 2>/dev/null)
 bg=$(readlink -f "$state/background" 2>/dev/null)
 
 link_into_picker() {
   # Drop our links from every theme's extras folder, then link the history
-  # into the current theme's one.
+  # into the current theme's one (newest first). Skip entries the theme
+  # already shows, but never the link the desktop is using right now.
   find "$extras" -mindepth 2 -maxdepth 2 -name 'x00-recent-*' -type l -delete 2>/dev/null
   [[ -n $theme ]] || return 0
   mkdir -p "$extras/$theme"
-  # Skip history entries the theme already shows (no duplicates), but never
-  # the link the desktop is using right now.
-  local f in_use theme_sums
+  local f link in_use theme_sums
   in_use=$(readlink "$state/background" 2>/dev/null)
   theme_sums=$(find "$state/theme/backgrounds/" -maxdepth 1 -type f -exec sha1sum {} + 2>/dev/null | cut -c1-12)
   while IFS= read -r f; do
-    local link="$extras/$theme/x00-recent-$f"
+    link="$extras/$theme/x00-recent-$f"
     if [[ $link != "$in_use" ]] && grep -qx "${f%%-*}" <<<"$theme_sums"; then
       continue
     fi
     ln -sfn "$hist/$f" "$link"
-  done < <(ls -1t "$hist")
+  done < <(tac "$order")
 }
 
 if [[ -f $bg ]]; then
@@ -61,17 +84,28 @@ if [[ -f $bg ]]; then
     [[ $bg == "$hist"/* ]] && from_history=1
 
     sum=$(sha1sum "$bg" | cut -c1-12)
-    existing=$(ls -1 "$hist" | grep -m1 "^$sum-" || true)
+    id=$(wid "$(basename "$bg")")
+    # Already in the history (same content, or same wallhaven wallpaper)?
+    existing=$(grep -m1 -E "^$sum-" "$order" || true)
+    [[ -z $existing && -n $id ]] && existing=$(grep -m1 -F -- "$id" "$order" || true)
+
     if [[ -n $existing ]]; then
-      touch "$hist/$existing"
+      current=$existing                       # no reorder, no duplicate
     else
-      base=$(basename "$bg")
-      name="$sum-$base"
-      ln "$bg" "$hist/$name" 2>/dev/null || cp "$bg" "$hist/$name"
-      touch "$hist/$name"
+      current="$sum-$(basename "$bg")"
+      ln "$bg" "$hist/$current" 2>/dev/null || cp "$bg" "$hist/$current"
+      printf '%s\n' "$current" >>"$order"
+      previous=$(cat "$last" 2>/dev/null)
+      # Over the limit: drop the oldest, but never the new one or the one
+      # in use right before it.
+      while (( $(grep -c . "$order") > keep )); do
+        victim=$(grep -v -x -F -e "$current" -e "${previous:-//none//}" "$order" | head -1)
+        [[ -n $victim ]] || break
+        rm -f "$hist/$victim"
+        grep -v -x -F -- "$victim" "$order" >"$order.tmp"; mv "$order.tmp" "$order"
+      done
     fi
-    # Keep the newest $keep.
-    ls -1t "$hist" | tail -n +$((keep + 1)) | while IFS= read -r old; do rm -f "$hist/$old"; done
+    printf '%s\n' "$current" >"$last"
 
     # Picked from the history: rebuild the theme from it (unless its colours
     # are already the current Aether theme's).
