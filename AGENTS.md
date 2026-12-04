@@ -47,6 +47,7 @@ Read it before editing anything.
 | `~/.config/omarchy/plugins/x00-spotify/` | Spotify bar widget + F17 panel |
 | `~/.config/omarchy/plugins/x00.power/` | Clone of Omarchy's battery panel + switches and timers |
 | `~/.config/omarchy/plugins/x00.tray/` | Clone of the tray: always expanded, Claude icon left-click → menu |
+| `~/.config/omarchy/plugins/x00.image-picker/` | Clone of the image picker. Only in the background picker (dirs include `current/theme/backgrounds`): heart on each card (`H`), Wallpapers/Favorites buttons (`F`). Calls `x00-wall-fav`. Theme picker and other pickers unchanged. All edits are marked `x00:` |
 | `~/.config/omarchy/plugins/x00-menu-button/` | "x00" text button that opens the Omarchy menu |
 | `~/.config/x00/branding/make-x00-art.py` | Generates the x00 text art + logo PNG |
 | `~/.config/x00/idle.json` | Screen-off / sleep timers (0 = never) |
@@ -68,6 +69,7 @@ Read it before editing anything.
 | `x00-power-action shutdown\|reboot` | Menu Shutdown/Reboot: if `x00-sync-boot-theme --check` fails, a floating terminal applies it (password) before continuing. `X00_POWER_TEST=1` prints instead of acting. **Never test without it.** |
 | `x00-sync-boot-theme [--force\|--hook\|--check]` | Recolour boot splash + login (Plymouth/SDDM) to the active theme |
 | `x00-wall-history [--list]` | Runs first in `x00-bar-tint.service` on every wallpaper/theme change: hard-links the current wallpaper into `~/.local/share/x00/wallpaper-history` (5 kept, FIFO via `.order`, dedupe by hash and wallhaven id, reuse never reorders, the entry in use before a new one (`.current`) is never evicted; don't order by mtime: hard links share it with Aether's copies), links them as `x00-recent-*` into `~/.config/omarchy/backgrounds/<theme>/` for the double-click picker (skipping ones the theme already shows, never the link in use), and re-themes via `x00-wall` when one is picked. Only ever deletes its own `x00-recent-*` links and history entries. Test in a sandbox `HOME`, not on the live desktop. |
+| `x00-wall-fav toggle\|add\|remove\|status\|current\|dir` | Favourites in `~/Pictures/Wallhaven/Favorites` (hard links, else copies; matched by wallhaven id, then content). `remove` uses `gio trash`. `X00_FAV_DIR` points it at a test folder. `x00-wall-history` re-themes when a favourite is picked. |
 | `x00-bar-tint [--dry-run]` | Run by `x00-bar-tint.path` on any change in `~/.local/state/omarchy/current`: measures the top 4% of the wallpaper vs the bar text colour; tints with opaque mode + `[bar] background-alpha = 0.5` (lines tagged `# x00-bar-tint` in shell.toml), else restores the normal mode saved in `~/.local/state/x00/bar-mode`. `X00_BAR_TINT_IMAGE=<file>` tests another image. Never screenshot the wallpaper to check it (it may be NSFW); use `--dry-run`. |
 | `x00-battery-log` | Run every minute by `x00-battery-log.timer`: `epoch ac percent screen` to `~/.local/state/x00/battery.log` (8 days) |
 | `x00-battery-stats` | JSON for the battery panel graphs: UPower charge/rate history, journal suspends and shutdowns, the minute log |
@@ -101,6 +103,7 @@ then every 60 s while open. Keep it that way; no animations in the bar.
   not in the repo) and are filtered out; up to 8 random pages are tried for an
   unseen one. Dry runs don't record. Going back on purpose is the history
   picker's job.
+- Downloads go to `~/Pictures/Wallhaven` (newest 40 `wallhaven-*` kept; `Favorites/` inside is never pruned).
 - `X00_WALL_DRY=1 x00-wall sfw|nsfw` prints the pick (page/id) and changes
   nothing. Use it to test search without downloading or applying.
 - SFW: run `x00-wall sfw <words>` on an empty workspace with notifications
@@ -130,6 +133,7 @@ quickshell log -i <instance> -t 300 | grep -iE 'x00|TypeError|ReferenceError'
 - **Don't probe dispatchers blindly.** `hl.dsp.dpms()` toggled the screen off.
   `hl.dsp.window.kill()` force-kills the active window, so test it only on a
   throwaway window and check focus first.
+- **Testing the picker:** it shows the real wallpaper behind it and history thumbnails, which may be NSFW. Point `omarchy-menu-images` at a test folder whose path contains `omarchy/current/theme/backgrounds` with stock images, set a stock image live with `omarchy-shell -q background set`, screenshot on empty workspace 8 with DND, then restore. Drive it with `wtype`.
 - **Plugin hot-reload leaves stale instances.** After a series of plugin edits,
   `omarchy shell toggle` can reach an old copy. `omarchy restart shell` fixes it.
 - **IPC timeout:** `omarchy plugin clone/enable` and `omarchy bar set` can

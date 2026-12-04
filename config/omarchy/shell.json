@@ -158,6 +158,12 @@
     },
     "position": "top"
   },
+  "cloneSourceRestores": [
+    "x00.image-picker"
+  ],
+  "disabledPlugins": [
+    "omarchy.image-picker"
+  ],
   "dock": {
     "pinned": [
       "org.gnome.Nautilus",
@@ -172,6 +178,10 @@
     "lock": 300,
     "screensaver": 150
   },
-  "plugins": [],
+  "plugins": [
+    {
+      "id": "x00.image-picker"
+    }
+  ],
   "version": 1
 }

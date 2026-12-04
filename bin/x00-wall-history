@@ -22,14 +22,15 @@
 # its own "x00-recent-*" links there; theme backgrounds and anything else in
 # those folders are never touched.
 #
-# Picking a history wallpaper re-themes from it with x00-wall, so its colours
-# come back too (set X00_HISTORY_RETHEME=0 to just set the wallpaper).
+# Picking a history wallpaper (or a favourite, see x00-wall-fav) re-themes
+# from it with x00-wall, so its colours come back too (set X00_HISTORY_RETHEME=0 to just set the wallpaper).
 set -u
 keep=5
 hist="$HOME/.local/share/x00/wallpaper-history"
 order="$hist/.order"      # entry names, oldest first
 last="$hist/.current"     # the entry in use after the previous run
 extras="$HOME/.config/omarchy/backgrounds"
+favs="$HOME/Pictures/Wallhaven/Favorites"   # x00-wall-fav: picked ones re-theme too
 state="$HOME/.local/state/omarchy/current"
 mkdir -p "$hist"
 
@@ -81,7 +82,7 @@ if [[ -f $bg ]]; then
   mime=$(file -b --mime-type "$bg")
   if [[ $mime == image/* && $mime != image/gif ]]; then
     from_history=0
-    [[ $bg == "$hist"/* ]] && from_history=1
+    [[ $bg == "$hist"/* || $bg == "$favs"/* ]] && from_history=1
 
     sum=$(sha1sum "$bg" | cut -c1-12)
     id=$(wid "$(basename "$bg")")
