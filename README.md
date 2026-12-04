@@ -56,7 +56,7 @@
 | --------------- | ------------------------------------------------------------------ |
 | **Base**        | [Omarchy](https://omarchy.org) 4.5 on Arch Linux                   |
 | **WM**          | Hyprland 0.56, Lua config                                          |
-| **Bar / shell** | Omarchy shell (Quickshell) + four custom plugins                   |
+| **Bar / shell** | Omarchy shell (Quickshell) + five custom plugins                   |
 | **Theme**       | Generated from the wallpaper by [Aether](https://github.com/omacom/aether) |
 | **Wallpapers**  | [wallhaven](https://wallhaven.cc), one keypress away               |
 | **Terminal**    | foot                                                               |
@@ -78,6 +78,8 @@
 **One-prompt maintenance.** After login, once the network is up, a single floating window asks whether to update. Yes runs pacman `-Syu`, AUR, Omarchy migrations, mise tools and firmware, then cleans orphans, the package cache, AUR build dirs, old tool versions and old logs. Unused caches are also trimmed a few minutes after every login.
 
 **Your last 5 wallpapers, one double-click away.** Double-click the empty desktop and Omarchy's picker shows the theme's own backgrounds plus the last 5 wallpapers you used, SFW or NSFW. Pick one and the whole theme comes back with it. First in, first out: picking an old one never reshuffles the list, and the wallpaper you were just using is never the one pushed out. Stored as hard links (no extra space); Omarchy's own wallpapers are never touched.
+
+**Favourites, one heart away.** The same picker has a heart on every wallpaper: click it (or press `H`) and the wallpaper is kept for good in `~/Pictures/Wallhaven/Favorites`. The **Favorites** button (or `F`) shows only those; pick one and its theme comes back too. Hearts match by content and wallhaven id, so a wallpaper is hearted wherever it shows up. Downloads themselves land in `~/Pictures/Wallhaven` (newest 40 kept).
 
 **A bar you can always read.** Whenever the wallpaper or theme changes, the strip behind the bar is measured (never shown): if it's too close in brightness to the bar's text (a light sky behind light text, say), the bar gets a 50% tint of the theme background; on a dark top it stays see-through.
 
@@ -106,7 +108,7 @@
 
 <sub>Wallpapers from wallhaven: <code>lmymd2</code>, <code>x15xdo</code>, <code>gj2mxd</code>. The NSFW key works the same way; no examples here, for obvious reasons.</sub>
 
-Any theme you make or pick (Aether, `omarchy theme set`, the theme menu) reaches everything: Omarchy recolours its apps, the four x00 plugins read the live theme colours, fastfetch colours the x00 mark from the terminal palette, and the boot splash and login screen catch up automatically: straight away when sudo is passwordless, otherwise at your next update or, at the latest, when you Shutdown/Restart (one password prompt, only if they're out of date).
+Any theme you make or pick (Aether, `omarchy theme set`, the theme menu) reaches everything: Omarchy recolours its apps, the x00 plugins read the live theme colours, fastfetch colours the x00 mark from the terminal palette, and the boot splash and login screen catch up automatically: straight away when sudo is passwordless, otherwise at your next update or, at the latest, when you Shutdown/Restart (one password prompt, only if they're out of date).
 
 <br>
 
@@ -162,7 +164,7 @@ dotfiles/
 ├── config/
 │   ├── hypr/             Hyprland overrides (Lua)
 │   ├── omarchy/          shell.json, menu tweaks, branding, plugins/
-│   │   └── plugins/      x00-spotify · x00.power · x00.tray · x00-menu-button
+│   │   └── plugins/      x00-spotify · x00.power · x00.tray · x00-menu-button · x00.image-picker
 │   ├── x00/              logo generator, idle timers
 │   ├── systemd/user/     cache cleanup timer
 │   ├── mise/             gh pinned

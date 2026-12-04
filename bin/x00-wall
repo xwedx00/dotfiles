@@ -30,6 +30,9 @@
 # ~/.local/state/x00/wallhaven-seen and is skipped from then on. (Going back
 # on purpose still works through the double-click history picker.)
 #
+# Downloads go to ~/Pictures/Wallhaven (newest 40 kept); hearted ones are
+# kept for good in ~/Pictures/Wallhaven/Favorites (x00-wall-fav).
+#
 # X00_WALL_DRY=1 prints the pick (page/id) and changes nothing.
 
 # Everything runs from main(), so bash has read the whole file before it
@@ -38,7 +41,7 @@ main() {
   set -euo pipefail
 
   key_file="$HOME/.config/x00/wallhaven.key"
-  wall_dir="$HOME/.local/share/aether/wallpapers"
+  wall_dir="$HOME/Pictures/Wallhaven"   # favourites: Favorites/ inside (x00-wall-fav)
   local_dir="$HOME/Pictures/Wallpapers"
   mode="${X00_WALL_MODE:-normal}"
   keep=40   # wallhaven downloads kept on disk; older ones are pruned
@@ -141,7 +144,7 @@ attempt() {
       img=$(find "$local_dir" -maxdepth 2 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) | shuf -n 1)
       [[ -n $img ]] || fail "No images in $local_dir yet."
       ;;
-    -h | --help) sed -n '2,30p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,36p' "$0"; exit 0 ;;
     *)
       img=$1
       [[ -f $img ]] || fail "Not a file: $img"

@@ -20,6 +20,7 @@ config/omarchy/plugins/x00-spotify            .config/omarchy/plugins/x00-spotif
 config/omarchy/plugins/x00.power              .config/omarchy/plugins/x00.power
 config/omarchy/plugins/x00.tray               .config/omarchy/plugins/x00.tray
 config/omarchy/plugins/x00-menu-button        .config/omarchy/plugins/x00-menu-button
+config/omarchy/plugins/x00.image-picker       .config/omarchy/plugins/x00.image-picker
 
 config/x00/branding                           .config/x00/branding
 config/x00/idle.json                          .config/x00/idle.json
@@ -48,3 +49,4 @@ bin/x00-bar-tint                              .local/bin/x00-bar-tint
 config/systemd/user/x00-bar-tint.service     .config/systemd/user/x00-bar-tint.service
 config/systemd/user/x00-bar-tint.path        .config/systemd/user/x00-bar-tint.path
 bin/x00-wall-history                          .local/bin/x00-wall-history
+bin/x00-wall-fav                              .local/bin/x00-wall-fav

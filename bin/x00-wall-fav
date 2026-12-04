@@ -1,0 +1,105 @@
+#!/bin/bash
+# Favourite wallpapers, kept in ~/Pictures/Wallhaven/Favorites.
+#
+#   x00-wall-fav toggle <image>     heart / un-heart a wallpaper (prints added|removed)
+#   x00-wall-fav add <image>        heart it (no-op if it already is)
+#   x00-wall-fav remove <image>     un-heart it (moves the copy to the trash)
+#   x00-wall-fav status <image>...  print the given images that are favourites
+#   x00-wall-fav current            toggle the wallpaper on screen right now
+#   x00-wall-fav dir                print the favourites folder
+#
+# Used by the heart in the desktop double-click picker (the x00.image-picker
+# clone). An image counts as a favourite when a file in the folder has the
+# same content or the same wallhaven id, so a theme's copy, the history's
+# link and the download all match the same heart.
+#
+# Favourites are hard links when they can be (no extra space; they live on
+# when x00-wall prunes its downloads or the history moves on), else copies.
+# Picking one in the picker re-themes from it, like the history does.
+set -u
+fav_dir="${X00_FAV_DIR:-$HOME/Pictures/Wallhaven/Favorites}"
+hist="$HOME/.local/share/x00/wallpaper-history"
+mkdir -p "$fav_dir"
+
+sum_of() { sha1sum -- "$1" 2>/dev/null | cut -c1-12; }
+wid() { grep -o -E 'wallhaven-[a-z0-9]{6}' <<<"$1" | head -1; }
+
+# The favourite matching an image (by wallhaven id, then by content).
+find_fav() {
+  local img real id sum f
+  real=$(readlink -f -- "$1") || return 1
+  id=$(wid "$(basename -- "$real")")
+  if [[ -n $id ]]; then
+    f=$(find "$fav_dir" -maxdepth 1 -type f -name "*$id*" -print -quit)
+    [[ -n $f ]] && { printf '%s\n' "$f"; return 0; }
+  fi
+  sum=$(sum_of "$real") || return 1
+  [[ -n $sum ]] || return 1
+  # Hash the favourites once per run (status asks about many images).
+  if [[ -z ${fav_sums+x} ]]; then
+    fav_sums=$(find "$fav_dir" -maxdepth 1 -type f -exec sha1sum {} + 2>/dev/null | sed -E 's/^(.{12})[0-9a-f]* +/\1 /')
+  fi
+  f=$(awk -v s="$sum" '$1 == s { sub(/^[^ ]+ /, ""); print; exit }' <<<"$fav_sums")
+  [[ -n $f ]] && { printf '%s\n' "$f"; return 0; }
+  return 1
+}
+
+# A readable name for the favourite: the wallhaven id when there is one
+# (also found through the history), else the theme and file name.
+fav_name() {
+  local real=$1 base id sum f theme
+  base=$(basename -- "$real")
+  id=$(wid "$base")
+  if [[ -z $id ]]; then
+    sum=$(sum_of "$real")
+    f=$(find "$hist" -maxdepth 1 -type f -name "$sum-*" -print -quit 2>/dev/null)
+    [[ -n $f ]] && id=$(wid "$(basename -- "$f")")
+  fi
+  if [[ -n $id ]]; then
+    printf '%s.%s\n' "$id" "${base##*.}"
+  else
+    theme=$(cat "$HOME/.local/state/omarchy/current/theme.name" 2>/dev/null)
+    base=${base#x00-recent-}
+    printf '%s\n' "${theme:+$theme-}$base"
+  fi
+}
+
+add() {
+  local real name
+  real=$(readlink -f -- "$1") || return 1
+  [[ -f $real ]] || { echo "x00-wall-fav: not a file: $1" >&2; return 1; }
+  find_fav "$real" >/dev/null && return 0
+  name=$(fav_name "$real")
+  [[ -e $fav_dir/$name ]] && name="${name%.*}-$(sum_of "$real").${name##*.}"
+  ln -- "$real" "$fav_dir/$name" 2>/dev/null || cp -- "$real" "$fav_dir/$name"
+}
+
+remove() {
+  local f
+  f=$(find_fav "$1") || return 0
+  gio trash -- "$f" 2>/dev/null || rm -f -- "$f"
+}
+
+case "${1:-}" in
+  toggle)
+    [[ -n ${2:-} ]] || exit 2
+    if find_fav "$2" >/dev/null; then remove "$2" && echo removed
+    else add "$2" && echo added
+    fi
+    ;;
+  add) [[ -n ${2:-} ]] && add "$2" ;;
+  remove) [[ -n ${2:-} ]] && remove "$2" ;;
+  status)
+    shift
+    for img in "$@"; do find_fav "$img" >/dev/null && printf '%s\n' "$img"; done
+    ;;
+  current)
+    bg="$HOME/.local/state/omarchy/current/background"
+    case $("$0" toggle "$bg") in
+      added) notify-send -a "x00 wall" "Added to favourites" "$(basename "$(readlink -f "$bg")")" ;;
+      removed) notify-send -a "x00 wall" "Removed from favourites" "$(basename "$(readlink -f "$bg")")" ;;
+    esac
+    ;;
+  dir) printf '%s\n' "$fav_dir" ;;
+  *) sed -n '2,17p' "$0"; exit 2 ;;
+esac

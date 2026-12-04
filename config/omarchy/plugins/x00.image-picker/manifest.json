@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "x00.image-picker",
+  "name": "x00 Image picker",
+  "version": "1.0.0",
+  "author": "x00",
+  "description": "Omarchy image picker plus a heart and a Favorites view in the wallpaper picker",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "ImagePicker.qml"
+  },
+  "omarchy": {
+    "clonedFrom": "omarchy.image-picker"
+  }
+}
