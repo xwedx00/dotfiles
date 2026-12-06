@@ -70,4 +70,9 @@ if command -v code >/dev/null && [[ -z $(git config --global core.editor || true
   git config --global core.editor "code --wait"
 fi
 
+if command -v gum >/dev/null && [[ $(omarchy boot backend 2>/dev/null) == limine ]] &&
+   gum confirm "Name the boot menu x00 and colour it from your theme at every shutdown? (needs sudo)"; then
+  ./system/install-system.sh
+fi
+
 say "Done. Log out and back in once so everything starts fresh."

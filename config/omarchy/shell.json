@@ -58,6 +58,9 @@
       ],
       "right": [
         {
+          "hidden": [
+            "chrome_status_icon_1"
+          ],
           "id": "x00.tray"
         },
         {
@@ -176,7 +179,7 @@
       "spotify"
     ],
     "position": "bottom",
-    "visibility": "hidden"
+    "visibility": "off"
   },
   "idle": {
     "lock": 300,

@@ -68,7 +68,7 @@ Read it before editing anything.
 | `x00-focus-last` | Focus the previous window (Super+Tab) |
 | `x00-wall-history [--list]` | Runs first in `x00-bar-tint.service` on every wallpaper/theme change: hard-links the current wallpaper into `~/.local/share/x00/wallpaper-history` (5 kept, FIFO via `.order`, dedupe by hash and wallhaven id, reuse never reorders, the entry in use before a new one (`.current`) is never evicted; don't order by mtime: hard links share it with Aether's copies), links them as `x00-recent-*` into `~/.config/omarchy/backgrounds/<theme>/` for the double-click picker (skipping ones the theme already shows, never the link in use), and re-themes via `x00-wall` when one is picked. Only ever deletes its own `x00-recent-*` links and history entries. Test in a sandbox `HOME`, not on the live desktop. |
 | `x00-wall-fav toggle\|add\|remove\|status\|current\|dir` | Favourites in `~/Pictures/Wallhaven/Favorites` (hard links, else copies; matched by wallhaven id, then content). `remove` uses `gio trash`. `X00_FAV_DIR` points it at a test folder. `x00-wall-history` re-themes when a favourite is picked. |
-| `x00-bar-tint [--dry-run]` | Run by `x00-bar-tint.path` on any change in `~/.local/state/omarchy/current`: measures the top 4% of the wallpaper vs the bar text colour; tints with opaque mode + `[bar] background-alpha = 0.5` (lines tagged `# x00-bar-tint` in shell.toml), else restores the normal mode saved in `~/.local/state/x00/bar-mode`. `X00_BAR_TINT_IMAGE=<file>` tests another image. Never screenshot the wallpaper to check it (it may be NSFW); use `--dry-run`. |
+| `x00-bar-tint [--dry-run]` | Run by `x00-bar-tint.path` on any change in `~/.local/state/omarchy/current`: measures the top 4% of the wallpaper vs the bar text colour, as a whole and per eighth of the bar (one harsh bright patch is enough); tints with opaque mode + `[bar] background-alpha = 0.5` (lines tagged `# x00-bar-tint` in shell.toml), else restores the normal mode saved in `~/.local/state/x00/bar-mode`. `X00_BAR_TINT_IMAGE=<file>` tests another image. Never screenshot the wallpaper to check it (it may be NSFW); use `--dry-run`. |
 | `x00-battery-log` | Run every minute by `x00-battery-log.timer`: `epoch ac percent screen` to `~/.local/state/x00/battery.log` (8 days) |
 | `x00-battery-stats` | JSON for the battery panel graphs: UPower charge/rate history, journal suspends and shutdowns, the minute log |
 
@@ -85,6 +85,14 @@ then every 60 s while open. Keep it that way; no animations in the bar.
   every theme change itself (`omarchy-theme-set-splash`, passwordless for
   wheel). The old x00-sync-boot-theme / x00-power-action pair is gone; the
   custom x00 boot logo is not used, since it would mean editing package files.
+- The Limine menu is ours: `system/x00-boot-theme` (→ /usr/local/bin, root)
+  renames the "Omarchy" entry and header to x00 and copies the theme colours
+  into /boot/limine.conf, then re-enrolls the config checksum
+  (`limine-enroll-config`; restores the backup if that fails). It runs from
+  `x00-boot-theme.service` (ExecStop) at every shutdown/reboot.
+  `TARGET_OS_NAME="x00"` in /etc/default/limine keeps Limine's tools on the
+  renamed entry. Check with `sudo x00-boot-theme --dry-run`. Install or
+  update with `system/install-system.sh`.
 - The default theme is Omarchy **Vantablack**. Restore it after experiments:
   `omarchy theme set vantablack`.
 

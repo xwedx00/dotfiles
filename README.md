@@ -63,7 +63,7 @@
 | **Browser**     | Chromium (+ Ladybird)                                              |
 | **Editor**      | VS Code                                                            |
 | **Music**       | Spotify, native Wayland, controlled from the bar                   |
-| **Boot**        | Plymouth + SDDM in the theme's colours                             |
+| **Boot**        | Limine menu named x00 + Plymouth/SDDM, all in the theme's colours  |
 
 <br>
 
@@ -108,7 +108,7 @@
 
 <sub>Wallpapers from wallhaven: <code>lmymd2</code>, <code>x15xdo</code>, <code>gj2mxd</code>. The NSFW key works the same way; no examples here, for obvious reasons.</sub>
 
-Any theme you make or pick (Aether, `omarchy theme set`, the theme menu) reaches everything: Omarchy recolours its apps, the x00 plugins read the live theme colours, fastfetch colours the x00 mark from the terminal palette, and Omarchy itself recolours the boot splash, login screen and shutdown icon on every theme change, no password needed.
+Any theme you make or pick (Aether, `omarchy theme set`, the theme menu) reaches everything: Omarchy recolours its apps, the x00 plugins read the live theme colours, fastfetch colours the x00 mark from the terminal palette, and Omarchy itself recolours the boot splash, login screen and shutdown icon on every theme change, no password needed. The Limine boot menu (named x00) takes the theme's colours at every shutdown and reboot.
 
 <br>
 
@@ -161,6 +161,7 @@ dotfiles/
 ├── capture.sh            copy the live system back in (scrubs personal data)
 ├── AGENTS.md             guide for AI agents working on this setup
 ├── bin/                  x00-* helper scripts (→ ~/.local/bin)
+├── system/               root pieces: Limine menu name + colours at shutdown
 ├── config/
 │   ├── hypr/             Hyprland overrides (Lua)
 │   ├── omarchy/          shell.json, menu tweaks, branding, plugins/

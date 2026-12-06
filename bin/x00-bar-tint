@@ -57,11 +57,28 @@ if [[ -f $img && $(file -b --mime-type "$img") == image/* && $(file -b --mime-ty
     fg=$(sed -n 's/^foreground *= *"\(#[0-9A-Fa-f]\{6\}\)".*/\1/p' "$colors" | head -1)
     fgl=$(magick -size 1x1 "xc:${fg:-#ffffff}" -colorspace Gray -format "%[fx:mean]" info:)
 
+    # The whole-strip average hides a harsh patch (a bright corner under the
+    # workspaces or clock), so each eighth of the bar is also checked alone:
+    # the brightest / darkest eighth and its share of bright / dark pixels.
+    segs=$(for i in 0 1 2 3 4 5 6 7; do
+      seg=(-crop 60x11+$((i * 60))+0 +repage)
+      printf '%s %s %s\n' \
+        "$(magick "$strip" "${seg[@]}" -format "%[fx:mean]" info:)" \
+        "$(magick "$strip" "${seg[@]}" -threshold 70% -format "%[fx:mean]" info:)" \
+        "$(magick "$strip" "${seg[@]}" -negate -threshold 70% -format "%[fx:mean]" info:)"
+    done)
+    read -r smax sbmax smin sdmax < <(awk 'NR==1 {mx=$1; mn=$1; b=$2; d=$3}
+      { if ($1 > mx) mx=$1; if ($1 < mn) mn=$1; if ($2 > b) b=$2; if ($3 > d) d=$3 }
+      END { print mx, b, mn, d }' <<<"$segs")
+
     # Light text needs a darker strip; dark text (light themes) a lighter one.
-    need=$(awk -v m="$mean" -v b="$bright" -v d="$dark" -v f="$fgl" 'BEGIN {
-      if (f >= 0.5) print (m > 0.45 || b > 0.30) ? 1 : 0
-      else          print (m < 0.55 || d > 0.30) ? 1 : 0 }')
-    reason=$(printf 'strip brightness %.2f, bright %.0f%%, dark %.0f%%, text %.2f' "$mean" "$(awk -v x="$bright" 'BEGIN{print x*100}')" "$(awk -v x="$dark" 'BEGIN{print x*100}')" "$fgl")
+    need=$(awk -v m="$mean" -v b="$bright" -v d="$dark" -v f="$fgl" \
+               -v smax="${smax:-0}" -v sb="${sbmax:-0}" -v smin="${smin:-1}" -v sd="${sdmax:-0}" 'BEGIN {
+      if (f >= 0.5) print (m > 0.45 || b > 0.30 || smax > 0.60 || sb > 0.25) ? 1 : 0
+      else          print (m < 0.55 || d > 0.30 || smin < 0.40 || sd > 0.25) ? 1 : 0 }')
+    reason=$(printf 'strip brightness %.2f, bright %.0f%%, dark %.0f%%, brightest eighth %.2f (%.0f%% bright), darkest eighth %.2f, text %.2f' \
+      "$mean" "$(awk -v x="$bright" 'BEGIN{print x*100}')" "$(awk -v x="$dark" 'BEGIN{print x*100}')" \
+      "${smax:-0}" "$(awk -v x="${sbmax:-0}" 'BEGIN{print x*100}')" "${smin:-0}" "$fgl")
   fi
 fi
 
