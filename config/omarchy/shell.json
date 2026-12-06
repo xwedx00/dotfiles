@@ -144,6 +144,9 @@
           "id": "omarchy.network"
         },
         {
+          "id": "omarchy.mv7plus"
+        },
+        {
           "id": "omarchy.audio"
         },
         {
@@ -166,13 +169,14 @@
   ],
   "dock": {
     "pinned": [
-      "org.gnome.Nautilus",
+      "folio",
       "foot",
-      "zen",
+      "chromium",
       "com.anthropic.Claude",
       "spotify"
     ],
-    "position": "bottom"
+    "position": "bottom",
+    "visibility": "hidden"
   },
   "idle": {
     "lock": 300,

@@ -6,8 +6,8 @@
 
 **Omarchy · Hyprland · Quickshell · Aether**
 
-![Omarchy](https://img.shields.io/badge/Omarchy-4.5-1a1a1a?style=flat-square)
-![Hyprland](https://img.shields.io/badge/Hyprland-0.56%20(Lua)-1a1a1a?style=flat-square&logo=hyprland)
+![Omarchy](https://img.shields.io/badge/Omarchy-4.6-1a1a1a?style=flat-square)
+![Hyprland](https://img.shields.io/badge/Hyprland-0.57%20(Lua)-1a1a1a?style=flat-square&logo=hyprland)
 ![Arch](https://img.shields.io/badge/Arch-Linux-1a1a1a?style=flat-square&logo=archlinux)
 ![License](https://img.shields.io/badge/license-MIT-1a1a1a?style=flat-square)
 
@@ -54,16 +54,16 @@
 
 |                 |                                                                    |
 | --------------- | ------------------------------------------------------------------ |
-| **Base**        | [Omarchy](https://omarchy.org) 4.5 on Arch Linux                   |
-| **WM**          | Hyprland 0.56, Lua config                                          |
+| **Base**        | [Omarchy](https://omarchy.org) 4.6 on Arch Linux                   |
+| **WM**          | Hyprland 0.57, Lua config                                          |
 | **Bar / shell** | Omarchy shell (Quickshell) + five custom plugins                   |
 | **Theme**       | Generated from the wallpaper by [Aether](https://github.com/omacom/aether) |
 | **Wallpapers**  | [wallhaven](https://wallhaven.cc), one keypress away               |
 | **Terminal**    | foot                                                               |
-| **Browser**     | Zen                                                                |
+| **Browser**     | Chromium (+ Ladybird)                                              |
 | **Editor**      | VS Code                                                            |
 | **Music**       | Spotify, native Wayland, controlled from the bar                   |
-| **Boot**        | Plymouth + SDDM with the x00 mark                                  |
+| **Boot**        | Plymouth + SDDM in the theme's colours                             |
 
 <br>
 
@@ -83,7 +83,7 @@
 
 **A bar you can always read.** Whenever the wallpaper or theme changes, the strip behind the bar is measured (never shown): if it's too close in brightness to the bar's text (a light sky behind light text, say), the bar gets a 50% tint of the theme background; on a dark top it stays see-through.
 
-**x00 everywhere.** Boot splash, login screen, About (fastfetch), screensaver and the bar's menu button. Generated from one script, so it stays consistent, and recoloured with every theme.
+**x00 everywhere.** About (fastfetch), screensaver and the bar's menu button. Generated from one script, so it stays consistent, and recoloured with every theme.
 
 **Lean.** No always-on animations: the shell idles at ~0% CPU. Preinstalled apps, web apps and their shortcuts removed.
 
@@ -91,7 +91,7 @@
 
 ## ✦ One keypress, whole theme
 
-`Super+Shift+W` → a random pick from wallhaven's 1-month top list → Aether extracts a palette → the whole desktop recolours: bar, borders, terminal, the x00 mark, panels, VS Code. The boot splash and login screen follow on your next update.
+`Super+Shift+W` → a random pick from wallhaven's 1-month top list → Aether extracts a palette → the whole desktop recolours: bar, borders, terminal, the x00 mark, panels, VS Code. Omarchy recolours the boot splash and login screen to match.
 
 <table>
   <tr>
@@ -108,7 +108,7 @@
 
 <sub>Wallpapers from wallhaven: <code>lmymd2</code>, <code>x15xdo</code>, <code>gj2mxd</code>. The NSFW key works the same way; no examples here, for obvious reasons.</sub>
 
-Any theme you make or pick (Aether, `omarchy theme set`, the theme menu) reaches everything: Omarchy recolours its apps, the x00 plugins read the live theme colours, fastfetch colours the x00 mark from the terminal palette, and the boot splash and login screen catch up automatically: straight away when sudo is passwordless, otherwise at your next update or, at the latest, when you Shutdown/Restart (one password prompt, only if they're out of date).
+Any theme you make or pick (Aether, `omarchy theme set`, the theme menu) reaches everything: Omarchy recolours its apps, the x00 plugins read the live theme colours, fastfetch colours the x00 mark from the terminal palette, and Omarchy itself recolours the boot splash, login screen and shutdown icon on every theme change, no password needed.
 
 <br>
 
@@ -118,8 +118,8 @@ Only the changes from stock Omarchy. `Super+K` shows the full list.
 
 | Keys | Action |
 | --- | --- |
-| `Super + E` | Files |
-| `Super + W` | Zen (focus or launch) |
+| `Super + E` | Files (Folio) |
+| `Super + W` | Chromium (focus or launch) |
 | `Super + C` | Claude (focus or launch) |
 | `Super + L` | Lock |
 | `Super + Tab` | Last window |
@@ -131,13 +131,13 @@ Only the changes from stock Omarchy. `Super+K` shows the full list.
 | `F17` | Spotify panel (twice: the app) |
 | Touchpad | Natural scrolling |
 
-Removed: shortcuts for uninstalled apps (Omacalc, Signal, Obsidian, Omawrite, 1Password, tmux, herdr) and every Chromium web app.
+Removed: shortcuts for the removed preinstalls (Omacalc, Signal, Obsidian, Omawrite, 1Password, tmux, herdr) and the preinstalled web apps.
 
 <br>
 
 ## ✦ Install
 
-Needs a working **Omarchy 4.5+** install.
+Needs a working **Omarchy 4.6+** install.
 
 ```bash
 git clone https://github.com/xwedx00/dotfiles ~/dotfiles
@@ -146,7 +146,7 @@ cd ~/dotfiles
 ./install.sh
 ```
 
-The installer copies every file in [`MANIFEST`](MANIFEST) into place and backs up anything it replaces. It installs Aether, enables the plugins and the cleanup timer, and offers the wallhaven key and the x00 boot splash. Log out and back in once afterwards.
+The installer copies every file in [`MANIFEST`](MANIFEST) into place and backs up anything it replaces. It installs Aether and Spotify, enables the plugins and the timers, and offers the wallhaven key. Log out and back in once afterwards.
 
 Some bits are tuned to this laptop (HP EliteBook 830 G7): the `F17` key, display scale 1.25, and Smooth mode's Intel-specific notes. Adjust `config/hypr/` to taste.
 
@@ -166,7 +166,7 @@ dotfiles/
 │   ├── omarchy/          shell.json, menu tweaks, branding, plugins/
 │   │   └── plugins/      x00-spotify · x00.power · x00.tray · x00-menu-button · x00.image-picker
 │   ├── x00/              logo generator, idle timers
-│   ├── systemd/user/     cache cleanup timer
+│   ├── systemd/user/     cache cleanup, battery log and bar tint units
 │   ├── mise/             gh pinned
 │   └── spotify-flags.conf
 ├── assets/               screenshots, banner

@@ -5,7 +5,7 @@ Read it before editing anything.
 
 ## What this is
 
-- **Base:** Omarchy 4.5 on Arch Linux. Hyprland 0.56 with a **Lua** config.
+- **Base:** Omarchy 4.6 on Arch Linux. Hyprland 0.57 with a **Lua** config.
   The bar, panels and notifications are one Quickshell process (`omarchy-shell`).
 - **Hardware it was tuned on:** HP EliteBook 830 G7, i5-10310U, Intel UHD
   (Comet Lake GT2), 1920×1080 60 Hz at scale 1.25.
@@ -37,7 +37,7 @@ Read it before editing anything.
 
 | Live path | Purpose |
 | --- | --- |
-| `~/.config/hypr/hyprland.lua` | Render scheduling, Smooth mode blur hook, Zen → workspace 2 |
+| `~/.config/hypr/hyprland.lua` | Render scheduling, Smooth mode blur hook, Chromium → workspace 2 |
 | `~/.config/hypr/bindings.lua` | Every shortcut change, commented with what it replaced |
 | `~/.config/hypr/input.lua` | Natural scrolling |
 | `~/.config/hypr/autostart.lua` | Update prompt at login |
@@ -66,8 +66,6 @@ Read it before editing anything.
 | `x00-screensaver-delay [secs]` | Reads/sets `idle.screensaver` in shell.json |
 | `x00-idle-timers [screen-off\|sleep <secs>]` | Reads/sets `~/.config/x00/idle.json` |
 | `x00-focus-last` | Focus the previous window (Super+Tab) |
-| `x00-power-action shutdown\|reboot` | Menu Shutdown/Reboot: if `x00-sync-boot-theme --check` fails, a floating terminal applies it (password) before continuing. `X00_POWER_TEST=1` prints instead of acting. **Never test without it.** |
-| `x00-sync-boot-theme [--force\|--hook\|--check]` | Recolour boot splash + login (Plymouth/SDDM) to the active theme |
 | `x00-wall-history [--list]` | Runs first in `x00-bar-tint.service` on every wallpaper/theme change: hard-links the current wallpaper into `~/.local/share/x00/wallpaper-history` (5 kept, FIFO via `.order`, dedupe by hash and wallhaven id, reuse never reorders, the entry in use before a new one (`.current`) is never evicted; don't order by mtime: hard links share it with Aether's copies), links them as `x00-recent-*` into `~/.config/omarchy/backgrounds/<theme>/` for the double-click picker (skipping ones the theme already shows, never the link in use), and re-themes via `x00-wall` when one is picked. Only ever deletes its own `x00-recent-*` links and history entries. Test in a sandbox `HOME`, not on the live desktop. |
 | `x00-wall-fav toggle\|add\|remove\|status\|current\|dir` | Favourites in `~/Pictures/Wallhaven/Favorites` (hard links, else copies; matched by wallhaven id, then content). `remove` uses `gio trash`. `X00_FAV_DIR` points it at a test folder. `x00-wall-history` re-themes when a favourite is picked. |
 | `x00-bar-tint [--dry-run]` | Run by `x00-bar-tint.path` on any change in `~/.local/state/omarchy/current`: measures the top 4% of the wallpaper vs the bar text colour; tints with opaque mode + `[bar] background-alpha = 0.5` (lines tagged `# x00-bar-tint` in shell.toml), else restores the normal mode saved in `~/.local/state/x00/bar-mode`. `X00_BAR_TINT_IMAGE=<file>` tests another image. Never screenshot the wallpaper to check it (it may be NSFW); use `--dry-run`. |
@@ -83,12 +81,10 @@ then every 60 s while open. Keep it that way; no animations in the bar.
 - The x00 plugins read `qs.Commons` colours live, so they never hard-code colours.
   Keep it that way.
 - fastfetch colours the x00 art from the terminal palette.
-- Boot splash and login need sudo and a ~30 s boot-image rebuild, so
-  `~/.config/omarchy/hooks/theme-set.d/x00-sync-boot-theme` applies them at once
-  only when sudo needs no password; otherwise it marks them pending.
-  `~/.config/omarchy/hooks/post-update.d/x00-sync-boot-theme` applies pending
-  changes inside the update's sudo session. Set `X00_SKIP_BOOT_SYNC=1` while
-  testing many themes in a row.
+- Omarchy 4.6 recolours the boot splash, login screen and shutdown icon on
+  every theme change itself (`omarchy-theme-set-splash`, passwordless for
+  wheel). The old x00-sync-boot-theme / x00-power-action pair is gone; the
+  custom x00 boot logo is not used, since it would mean editing package files.
 - The default theme is Omarchy **Vantablack**. Restore it after experiments:
   `omarchy theme set vantablack`.
 

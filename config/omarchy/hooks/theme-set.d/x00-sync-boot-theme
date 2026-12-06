@@ -1,3 +1,0 @@
-#!/bin/bash
-# x00: keep the boot splash + login screen in step with the theme.
-exec "$HOME/.local/bin/x00-sync-boot-theme" --hook
