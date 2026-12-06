@@ -1,0 +1,15 @@
+[Unit]
+Description=x00: colour the Limine boot menu from the current theme at shutdown
+# Stop runs while shutting down, before /boot and /home are unmounted.
+RequiresMountsFor=/boot /home
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/local/bin/x00-boot-theme x00
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

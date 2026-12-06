@@ -5,7 +5,7 @@ Read it before editing anything.
 
 ## What this is
 
-- **Base:** Omarchy 4.5 on Arch Linux. Hyprland 0.56 with a **Lua** config.
+- **Base:** Omarchy 4.6 on Arch Linux. Hyprland 0.57 with a **Lua** config.
   The bar, panels and notifications are one Quickshell process (`omarchy-shell`).
 - **Hardware it was tuned on:** HP EliteBook 830 G7, i5-10310U, Intel UHD
   (Comet Lake GT2), 1920×1080 60 Hz at scale 1.25.
@@ -37,7 +37,7 @@ Read it before editing anything.
 
 | Live path | Purpose |
 | --- | --- |
-| `~/.config/hypr/hyprland.lua` | Render scheduling, Smooth mode blur hook, Zen → workspace 2 |
+| `~/.config/hypr/hyprland.lua` | Render scheduling, Smooth mode blur hook, Chromium → workspace 2 |
 | `~/.config/hypr/bindings.lua` | Every shortcut change, commented with what it replaced |
 | `~/.config/hypr/input.lua` | Natural scrolling |
 | `~/.config/hypr/autostart.lua` | Update prompt at login |
@@ -45,7 +45,7 @@ Read it before editing anything.
 | `~/.config/omarchy/extensions/omarchy-menu.jsonc` | Menu relabels/hides |
 | `~/.config/omarchy/branding/*.txt` | x00 art for About and the screensaver |
 | `~/.config/omarchy/plugins/x00-spotify/` | Spotify bar widget + F17 panel |
-| `~/.config/omarchy/plugins/x00.power/` | Clone of Omarchy's battery panel + switches and timers |
+| `~/.config/omarchy/plugins/x00.power/` | Clone of Omarchy's battery panel: x00 graphs, then below the power profile three dropdowns (`X00Section`: Screensaver, Screen & sleep, Performance) with step sliders (`X00StepSlider`, applied on release). The card scrolls (`Flickable` + `WheelScroll`) |
 | `~/.config/omarchy/plugins/x00.tray/` | Clone of the tray: always expanded, Claude icon left-click → menu |
 | `~/.config/omarchy/plugins/x00.image-picker/` | Clone of the image picker. Only in the background picker (dirs include `current/theme/backgrounds`): heart on each card (`H`), Wallpapers/Favorites buttons (`F`). Calls `x00-wall-fav`. Theme picker and other pickers unchanged. All edits are marked `x00:` |
 | `~/.config/omarchy/plugins/x00-menu-button/` | "x00" text button that opens the Omarchy menu |
@@ -66,11 +66,9 @@ Read it before editing anything.
 | `x00-screensaver-delay [secs]` | Reads/sets `idle.screensaver` in shell.json |
 | `x00-idle-timers [screen-off\|sleep <secs>]` | Reads/sets `~/.config/x00/idle.json` |
 | `x00-focus-last` | Focus the previous window (Super+Tab) |
-| `x00-power-action shutdown\|reboot` | Menu Shutdown/Reboot: if `x00-sync-boot-theme --check` fails, a floating terminal applies it (password) before continuing. `X00_POWER_TEST=1` prints instead of acting. **Never test without it.** |
-| `x00-sync-boot-theme [--force\|--hook\|--check]` | Recolour boot splash + login (Plymouth/SDDM) to the active theme |
 | `x00-wall-history [--list]` | Runs first in `x00-bar-tint.service` on every wallpaper/theme change: hard-links the current wallpaper into `~/.local/share/x00/wallpaper-history` (5 kept, FIFO via `.order`, dedupe by hash and wallhaven id, reuse never reorders, the entry in use before a new one (`.current`) is never evicted; don't order by mtime: hard links share it with Aether's copies), links them as `x00-recent-*` into `~/.config/omarchy/backgrounds/<theme>/` for the double-click picker (skipping ones the theme already shows, never the link in use), and re-themes via `x00-wall` when one is picked. Only ever deletes its own `x00-recent-*` links and history entries. Test in a sandbox `HOME`, not on the live desktop. |
 | `x00-wall-fav toggle\|add\|remove\|status\|current\|dir` | Favourites in `~/Pictures/Wallhaven/Favorites` (hard links, else copies; matched by wallhaven id, then content). `remove` uses `gio trash`. `X00_FAV_DIR` points it at a test folder. `x00-wall-history` re-themes when a favourite is picked. |
-| `x00-bar-tint [--dry-run]` | Run by `x00-bar-tint.path` on any change in `~/.local/state/omarchy/current`: measures the top 4% of the wallpaper vs the bar text colour; tints with opaque mode + `[bar] background-alpha = 0.5` (lines tagged `# x00-bar-tint` in shell.toml), else restores the normal mode saved in `~/.local/state/x00/bar-mode`. `X00_BAR_TINT_IMAGE=<file>` tests another image. Never screenshot the wallpaper to check it (it may be NSFW); use `--dry-run`. |
+| `x00-bar-tint [--dry-run]` | Run by `x00-bar-tint.path` on any change in `~/.local/state/omarchy/current`: measures the top 4% of the wallpaper vs the bar text colour, as a whole and per eighth of the bar (one harsh bright patch is enough); tints with opaque mode + `[bar] background-alpha = 0.5` (lines tagged `# x00-bar-tint` in shell.toml), else restores the normal mode saved in `~/.local/state/x00/bar-mode`. `X00_BAR_TINT_IMAGE=<file>` tests another image. Never screenshot the wallpaper to check it (it may be NSFW); use `--dry-run`. |
 | `x00-battery-log` | Run every minute by `x00-battery-log.timer`: `epoch ac percent screen` to `~/.local/state/x00/battery.log` (8 days) |
 | `x00-battery-stats` | JSON for the battery panel graphs: UPower charge/rate history, journal suspends and shutdowns, the minute log |
 
@@ -83,12 +81,16 @@ then every 60 s while open. Keep it that way; no animations in the bar.
 - The x00 plugins read `qs.Commons` colours live, so they never hard-code colours.
   Keep it that way.
 - fastfetch colours the x00 art from the terminal palette.
-- Boot splash and login need sudo and a ~30 s boot-image rebuild, so
-  `~/.config/omarchy/hooks/theme-set.d/x00-sync-boot-theme` applies them at once
-  only when sudo needs no password; otherwise it marks them pending.
-  `~/.config/omarchy/hooks/post-update.d/x00-sync-boot-theme` applies pending
-  changes inside the update's sudo session. Set `X00_SKIP_BOOT_SYNC=1` while
-  testing many themes in a row.
+- Omarchy recolours the boot splash, login screen and shutdown icon on every
+  theme change itself (`omarchy-theme-set-splash`, passwordless for wheel).
+- The Limine menu is ours: `system/x00-boot-theme` (→ /usr/local/bin, root)
+  renames the "Omarchy" entry and header to x00 and copies the theme colours
+  into /boot/limine.conf, then re-enrolls the config checksum
+  (`limine-enroll-config`; restores the backup if that fails). It runs from
+  `x00-boot-theme.service` (ExecStop) at every shutdown/reboot.
+  `TARGET_OS_NAME="x00"` in /etc/default/limine keeps Limine's tools on the
+  renamed entry. Check with `sudo x00-boot-theme --dry-run`. Install or
+  update with `system/install-system.sh`.
 - The default theme is Omarchy **Vantablack**. Restore it after experiments:
   `omarchy theme set vantablack`.
 
@@ -134,15 +136,14 @@ quickshell log -i <instance> -t 300 | grep -iE 'x00|TypeError|ReferenceError'
   `hl.dsp.window.kill()` force-kills the active window, so test it only on a
   throwaway window and check focus first.
 - **Testing the picker:** it shows the real wallpaper behind it and history thumbnails, which may be NSFW. Point `omarchy-menu-images` at a test folder whose path contains `omarchy/current/theme/backgrounds` with stock images, set a stock image live with `omarchy-shell -q background set`, screenshot on empty workspace 8 with DND, then restore. Drive it with `wtype`.
-- **Plugin hot-reload leaves stale instances.** After a series of plugin edits,
-  `omarchy shell toggle` can reach an old copy. `omarchy restart shell` fixes it.
+- **Plugin QML is cached.** The shell notices edits ("Local plugin changed")
+  but keeps the loaded panel; run `omarchy restart shell` to see a change.
 - **IPC timeout:** `omarchy plugin clone/enable` and `omarchy bar set` can
   exceed the default 2 s IPC timeout and half-apply. Prefix
   `OMARCHY_SHELL_IPC_TIMEOUT=20s`.
-- **Menu extension overrides replace the whole row.** Repeat `icon` and
-  `label` from `/usr/share/omarchy/default/omarchy/omarchy-menu.jsonc`, or the
-  row shows its raw id. Those lines contain private-use icon glyphs that exact
-  text-replace tools can't match, so edit with a script.
+- **Menu extension overrides merge** with Omarchy's row
+  (`/usr/share/omarchy/default/omarchy/omarchy-menu.jsonc`): set only the
+  fields you change, e.g. `"update.omarchy": {"label": "x00"}`.
 - **Preinstalled shortcuts** are switched off by
   `~/.local/state/omarchy/preinstalls-removed`. Check what's live with
   `omarchy menu keybindings --print`, not the default binding files.

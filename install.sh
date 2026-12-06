@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install the x00 setup on top of an Omarchy (4.5+, Hyprland Lua config) system.
+# Install the x00 setup on top of an Omarchy (4.6+, Hyprland Lua config) system.
 #
 #   ./install.sh            install (backs up anything it replaces)
 #   ./install.sh --dry-run  show what would be copied, change nothing
@@ -43,7 +43,11 @@ done < MANIFEST
 chmod +x "$HOME"/.local/bin/x00-*
 
 say "Packages"
-command -v aether >/dev/null || sudo pacman -S --needed aether   # Omarchy's theme generator
+# Aether: Omarchy's theme generator (x00-wall). Spotify: the bar widget.
+missing=()
+command -v aether >/dev/null || missing+=(aether)
+command -v spotify >/dev/null || missing+=(spotify)
+(( ${#missing[@]} )) && omarchy pkg add "${missing[@]}"
 
 say "Services and shell plugins"
 systemctl --user daemon-reload
@@ -65,12 +69,10 @@ fi
 if command -v code >/dev/null && [[ -z $(git config --global core.editor || true) ]]; then
   git config --global core.editor "code --wait"
 fi
-if command -v gum >/dev/null && gum confirm "Use the x00 logo on the boot splash and login screen? (needs sudo)"; then
-  # Colours follow the active Omarchy theme (background + foreground).
-  colors="$HOME/.local/state/omarchy/current/theme/colors.toml"
-  bg=$(sed -n 's/^background *= *"\(#[0-9A-Fa-f]\{6\}\)".*/\1/p' "$colors" | head -1)
-  fg=$(sed -n 's/^foreground *= *"\(#[0-9A-Fa-f]\{6\}\)".*/\1/p' "$colors" | head -1)
-  omarchy plymouth set "${bg:-#000000}" "${fg:-#ffffff}" "$HOME/.config/x00/branding/x00-logo.png"
+
+if command -v gum >/dev/null && [[ $(omarchy boot backend 2>/dev/null) == limine ]] &&
+   gum confirm "Name the boot menu x00 and colour it from your theme at every shutdown? (needs sudo)"; then
+  ./system/install-system.sh
 fi
 
 say "Done. Log out and back in once so everything starts fresh."

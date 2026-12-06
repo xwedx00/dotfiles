@@ -1,10 +1,10 @@
 import QtQuick
-import Quickshell
+import Quickshell // x00: Quickshell.env for the ~/.local/bin helpers
 import Quickshell.Io
 import Quickshell.Services.UPower
-import Quickshell.Services.Mpris
-import Quickshell.Wayland
-import Quickshell.Hyprland
+import Quickshell.Services.Mpris // x00: no auto-sleep while media plays
+import Quickshell.Wayland // x00: IdleMonitor for the screen-off and sleep timers
+import Quickshell.Hyprland // x00: dpms on/off
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -18,20 +18,33 @@ Panel {
   // permits — needed for the togglePercentage method below.
   manageIpc: false
   property var batteryInfo: ({})
-  property var systemInfo: ({})
   property var profiles: []
   property string activeProfile: ""
   property int profileIndex: 0
+  property string activeChargeLimit: ""
+  property string focusRow: "profile"
+  property string chargeLimitError: ""
   property bool cursorActive: false
+  readonly property var batteryService: bar && bar.shell && typeof bar.shell.firstPartyServiceFor === "function"
+    ? bar.shell.firstPartyServiceFor("omarchy.battery") : null
   readonly property bool showPercentage: setting("showPercentage", false) === true
   // With the percentage shown the button paints a text block wider than an
   // icon, so the open-panel mark takes the painted width instead of the
   // icon-sized fraction of the slot the fallback assumes.
-  readonly property real openPanelIndicatorWidth: showPercentage && !button.vertical ? button.glyphPaintedWidth : 0
+  readonly property real openPanelIndicatorWidth: showPercentage && !button.vertical ? button.paintedContentWidth : 0
   readonly property bool batteryPresent: {
     var device = UPower.displayDevice
     return !!(device && device.isPresent)
   }
+  readonly property bool chargeLimitSupported: root.batteryInfo.limit_supported === "1"
+  readonly property bool chargeLimitEnabled: root.activeChargeLimit === "on" || root.activeChargeLimit === "once"
+  readonly property real chargeLimitFraction: Model.chargeLimitFraction(root.batteryInfo)
+  readonly property string chargeLimitLabel: Model.chargeLimitLabel(root.batteryInfo, Commons.I18n.t, Commons.I18n.formatNumber)
+  readonly property bool showTopUpButton: root.chargeLimitSupported && root.chargeLimitEnabled
+  readonly property bool toppingUpOnce: root.chargeLimitSupported && root.activeChargeLimit === "once"
+  readonly property string sleepShort: Model.formatSleepShort(root.batteryInfo, Commons.I18n.formatNumber)
+  readonly property string sleepTooltip: Model.formatSleepTooltip(root.batteryInfo, Commons.I18n.formatNumber)
+  readonly property bool sleepLowS0ix: Model.isLowS0ix(root.batteryInfo)
 
   function upowerStates() {
     return {
@@ -42,23 +55,41 @@ Panel {
     }
   }
 
-  function selectProfileByDelta(delta) {
-    profileIndex = Model.selectProfileIndex(profileIndex, delta, profiles)
+  function moveCursor(dx, dy) {
+    var next = Model.moveFocus(
+      focusRow,
+      profileIndex,
+      dx,
+      dy,
+      chargeLimitSupported,
+      showTopUpButton,
+      profiles.length
+    )
+    focusRow = next.focusRow
+    profileIndex = next.profileIndex
   }
 
-  function activateSelectedProfile() {
+  function activateCursor() {
+    if (focusRow === "limit" && chargeLimitSupported) {
+      toggleChargeLimit()
+      return
+    }
+    if (focusRow === "topup" && showTopUpButton) {
+      toggleTopUpOnce()
+      return
+    }
     if (profileIndex < 0 || profileIndex >= profiles.length) return
     setProfile(profiles[profileIndex])
   }
 
   function batteryIcon() {
     var device = UPower.displayDevice
-    return Model.batteryIcon(device, root.discharging, upowerStates())
+    return Model.batteryIcon(device, root.discharging, upowerStates(), root.chargeRateFresh, root.activeChargeLimit)
   }
 
   function modeLabel() {
     var device = UPower.displayDevice
-    return Model.modeLabel(device, root.discharging, upowerStates(), Commons.I18n.t)
+    return Model.modeLabel(device, root.discharging, upowerStates(), Commons.I18n.t, root.chargeRateFresh, root.activeChargeLimit)
   }
 
   function profileIcon(name) {
@@ -73,9 +104,23 @@ Panel {
     var device = UPower.displayDevice
     return !!(device && device.isPresent && UPower.onBattery)
   }
+  // False from the moment external power arrives until the battery has had
+  // time to report a charge rate measured with it. Some batteries refresh
+  // the rate only every half minute, and until then it reads 0 W.
+  property bool chargeRateFresh: true
+  onDischargingChanged: {
+    chargeRateFresh = discharging
+    if (discharging) chargeRateSettle.stop()
+    else chargeRateSettle.restart()
+  }
+  Timer {
+    id: chargeRateSettle
+    interval: 90000
+    onTriggered: root.chargeRateFresh = true
+  }
   readonly property bool chargeThresholdActive: {
     var device = UPower.displayDevice
-    return Model.chargeThresholdActive(device, root.discharging, upowerStates())
+    return Model.chargeThresholdActive(device, root.discharging, upowerStates(), root.chargeRateFresh, root.activeChargeLimit)
   }
   readonly property bool batteryFull: fullyCharged || (!root.discharging && batteryFraction >= 1)
   readonly property bool batteryFlowIdle: batteryFull || chargeThresholdActive
@@ -137,17 +182,71 @@ Panel {
   }
 
   readonly property string heroStatusText: {
+    if (chargeThresholdActive && batteryInfo.threshold)
+      return Commons.I18n.t("power.holdingAt").arg(root.reading(batteryInfo.threshold))
     if (fullyCharged) return Commons.I18n.t("power.fullyCharged")
     if (rotatingPhrases) return activePhrases[phraseIndex % activePhrases.length]
     return modeLabel()
   }
 
+  // The battery history chart, rebuilt from the battery service's tallies
+  // only while the panel is open.
+  property var usage: Model.usageChart(null, 0)
+
+  function usageDuration(seconds) {
+    var minutes = Math.round(seconds / 60)
+    var h = Commons.I18n.formatNumber(Math.floor(minutes / 60))
+    var m = Commons.I18n.formatNumber(minutes % 60)
+    if (minutes < 60) return Commons.I18n.t("power.durationMinutes").arg(m)
+    if (minutes % 60 === 0) return Commons.I18n.t("power.durationHours").arg(h)
+    return Commons.I18n.t("power.durationHoursMinutes").arg(h).arg(m)
+  }
+
+  function usageTime(seconds) {
+    return Qt.locale(Commons.I18n.formatLocale).toString(new Date(seconds * 1000), "HH:mm")
+  }
+
+  function profileName(profile) {
+    switch (profile) {
+      case PowerProfile.PowerSaver: return "power-saver"
+      case PowerProfile.Performance: return "performance"
+      default: return "balanced"
+    }
+  }
+
+  property string deferredProfile: ""
+
+  function syncActiveProfile(name, force) {
+    if (!name) return
+    if (!force && actionProc.running) {
+      deferredProfile = name
+      return
+    }
+    activeProfile = name
+    if (opened && !cursorActive) {
+      var idx = profiles.indexOf(activeProfile)
+      if (idx >= 0) profileIndex = idx
+    }
+  }
+
+  property bool batteryRefreshPending: false
+
+  function refreshBatteryInfo() {
+    if (!batteryPresent) return
+    if (batteryProc.running) {
+      batteryRefreshPending = true
+      return
+    }
+    batteryRefreshPending = false
+    batteryProc.running = true
+  }
+
   function refresh() {
     if (!batteryPresent) return
 
-    if (!batteryProc.running) batteryProc.running = true
-    if (!profilesProc.running) profilesProc.running = true
-    if (!systemProc.running) systemProc.running = true
+    refreshBatteryInfo()
+    usage = Model.usageChart(batteryService ? batteryService.usage : null, Math.floor(Date.now() / 1000))
+    if (profiles.length === 0 && !profilesProc.running) profilesProc.running = true
   }
 
   // ---------- x00: battery history graphs ----------
@@ -202,6 +301,7 @@ Panel {
     onRowsChanged: requestPaint()
     onWidthChanged: requestPaint()
     onLineColorChanged: requestPaint()
+    onChargeColorChanged: requestPaint()
 
     onPaint: {
       var ctx = getContext("2d")
@@ -279,7 +379,30 @@ Panel {
   property int screensaverDelay: 150
   property int lockDelay: 300
   readonly property string screensaverDelayBin: Quickshell.env("HOME") + "/.local/bin/x00-screensaver-delay"
-  readonly property var screensaverDelays: [60, 150, 300, 600, 900, 1800]
+  // x00: slider stops (x00-screensaver-delay takes 30..3600 s).
+  readonly property var screensaverDelays: [30, 45, 60, 90, 120, 150, 180, 240, 300, 420, 600, 900, 1200, 1800, 2700, 3600]
+  // x00: which dropdowns below the power profile are open (closed by default).
+  property bool openScreensaver: false
+  property bool openIdle: false
+  property bool openPerformance: false
+
+  // Index of the stop closest to a value, for the step sliders.
+  function stepIndex(steps, value) {
+    var best = 0
+    for (var i = 1; i < steps.length; i++)
+      if (Math.abs(steps[i] - value) < Math.abs(steps[best] - value)) best = i
+    return best
+  }
+
+  // "Never", "45s", "2.5m", "1h", "1h 30m".
+  function durationLabel(seconds) {
+    if (seconds === 0) return "Never"
+    if (seconds >= 3600) {
+      var h = Math.floor(seconds / 3600), m = Math.round((seconds % 3600) / 60)
+      return m ? h + "h " + m + "m" : h + "h"
+    }
+    return root.delayLabel(seconds)
+  }
 
   // ---------- x00: screen-off and sleep timers ----------
   // Omarchy only times the screensaver and lock, so these two run here, the
@@ -289,8 +412,8 @@ Panel {
   // profile or Smooth mode. Settings: ~/.config/x00/idle.json via
   // ~/.local/bin/x00-idle-timers (0 = never).
   readonly property string idleTimersBin: Quickshell.env("HOME") + "/.local/bin/x00-idle-timers"
-  readonly property var screenOffDelays: [0, 120, 300, 600, 900, 1800]
-  readonly property var sleepDelays: [0, 600, 900, 1800, 3600, 7200]
+  readonly property var screenOffDelays: [0, 60, 120, 180, 300, 420, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200] // x00: 0 or 60..7200 s
+  readonly property var sleepDelays: [0, 300, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200, 10800, 14400] // x00: 0 or 300..14400 s
   property int screenOffDelay: 600
   property int sleepDelay: 0
   property bool stayAwakeLive: false
@@ -339,19 +462,26 @@ Panel {
   }
   Component.onCompleted: stayAwakeProbe.running = true
 
+  // A retimed IdleMonitor can keep its old notification and never report
+  // isIdle again (see Omarchy's idle service), so a new timeout pulses the
+  // monitors off for a moment. One-shot: nothing runs at rest.
+  Timer { id: idleRearm; interval: 150; repeat: false }
+
   IdleMonitor {
     id: screenOffMonitor
-    enabled: root.screenOffDelay > 0 && !root.stayAwakeLive
+    enabled: root.screenOffDelay > 0 && !root.stayAwakeLive && !idleRearm.running
     timeout: Math.max(60, root.screenOffDelay)
     respectInhibitors: true
+    onTimeoutChanged: if (!isIdle) idleRearm.restart()
     onIsIdleChanged: Hyprland.dispatch(isIdle ? 'hl.dsp.dpms({ action = "off" })' : 'hl.dsp.dpms({ action = "on" })')
   }
 
   IdleMonitor {
     id: sleepMonitor
-    enabled: root.sleepDelay > 0 && !root.stayAwakeLive
+    enabled: root.sleepDelay > 0 && !root.stayAwakeLive && !idleRearm.running
     timeout: Math.max(300, root.sleepDelay)
     respectInhibitors: true
+    onTimeoutChanged: if (!isIdle) idleRearm.restart()
     onIsIdleChanged: {
       if (!isIdle || root.mediaPlaying()) return
       // Omarchy's own rules: no suspend while it is turned off in Omarchy.
@@ -406,13 +536,20 @@ Panel {
     onExited: { root.refreshToggles(); root.refresh() }
   }
 
-  function updateKeyValue(raw, targetName) {
+  function updateBatteryInfo(raw) {
     var next = Model.parseKeyValue(raw)
     // Keep last known good data if a refresh briefly returns nothing — happens
     // around AC plug/unplug events. Avoids the section collapsing mid-transition.
     if (Object.keys(next).length === 0) return
-    if (targetName === "battery") batteryInfo = next
-    else systemInfo = next
+    batteryInfo = next
+    if (!limitProc.running && next.limit_state) {
+      activeChargeLimit = next.limit_state
+    }
+    if (next.limit_supported !== "1" && focusRow !== "profile") {
+      focusRow = "profile"
+    } else if (focusRow === "topup" && !chargeLimitEnabled) {
+      focusRow = "limit"
+    }
   }
 
   function updateProfiles(raw) {
@@ -431,8 +568,31 @@ Panel {
 
   function setProfile(profile) {
     if (!profile || actionProc.running) return
+    // Reflect the chosen profile immediately; on failure or daemon change, the
+    // exit/reactive handlers reconcile back to the true active profile.
+    deferredProfile = ""
+    activeProfile = profile
+    var idx = profiles.indexOf(profile)
+    if (idx >= 0) profileIndex = idx
     actionProc.command = ["omarchy-powerprofiles-set", root.discharging ? "battery" : "ac", profile]
     actionProc.running = true
+  }
+
+  function setChargeLimit(mode) {
+    if (!mode || limitProc.running || !chargeLimitSupported) return
+    chargeLimitError = ""
+    activeChargeLimit = mode
+    if (mode === "off" && focusRow === "topup") focusRow = "limit"
+    limitProc.command = ["omarchy-battery-limit", mode]
+    limitProc.running = true
+  }
+
+  function toggleChargeLimit() {
+    setChargeLimit(chargeLimitEnabled ? "off" : "on")
+  }
+
+  function toggleTopUpOnce() {
+    setChargeLimit(toppingUpOnce ? "on" : "once")
   }
 
   function togglePercentage() {
@@ -461,12 +621,16 @@ Panel {
         return
       }
 
+      if (batteryService && batteryService.activePowerProfile)
+        syncActiveProfile(batteryService.activePowerProfile)
+      chargeLimitError = ""
       refresh()
-      refreshToggles()
-      refreshStats()
-      idleTimersFile.reload()
+      refreshToggles() // x00
+      refreshStats() // x00
+      idleTimersFile.reload() // x00
       var idx = profiles.indexOf(activeProfile)
       profileIndex = idx >= 0 ? idx : 0
+      focusRow = "profile"
       cursorActive = false
     }
   }
@@ -477,10 +641,29 @@ Panel {
   implicitWidth: batteryPresent ? button.implicitWidth : 0
   implicitHeight: batteryPresent ? button.implicitHeight : 0
 
+  Connections {
+    target: PowerProfiles
+    function onProfileChanged() { root.syncActiveProfile(root.profileName(PowerProfiles.profile)) }
+  }
+
+  Connections {
+    target: root.batteryService
+    function onActivePowerProfileChanged() {
+      if (root.batteryService) root.syncActiveProfile(root.batteryService.activePowerProfile)
+    }
+    function onChargeLimitSignalsChanged() {
+      if (root.opened) root.refresh()
+      else root.refreshBatteryInfo()
+    }
+  }
+
   Process {
     id: batteryProc
     command: ["omarchy-battery-status", "--shell"]
-    stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.updateKeyValue(text, "battery") }
+    stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.updateBatteryInfo(text) }
+    onExited: {
+      if (root.batteryRefreshPending) Qt.callLater(root.refreshBatteryInfo)
+    }
   }
 
   Process {
@@ -490,14 +673,32 @@ Panel {
   }
 
   Process {
-    id: systemProc
-    command: ["omarchy-system-stats"]
-    stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.updateKeyValue(text, "system") }
+    id: actionProc
+    onExited: function(exitCode) {
+      var deferred = root.deferredProfile
+      root.deferredProfile = ""
+      if (exitCode !== 0) {
+        if (root.batteryService && root.batteryService.activePowerProfile)
+          root.syncActiveProfile(root.batteryService.activePowerProfile, true)
+        if (!profilesProc.running) profilesProc.running = true
+      } else {
+        if (deferred !== "") root.syncActiveProfile(deferred, true)
+        if (root.batteryService) root.batteryService.refreshPowerProfile()
+        else if (!profilesProc.running) profilesProc.running = true
+      }
+    }
   }
 
   Process {
-    id: actionProc
-    onExited: root.refresh()
+    id: limitProc
+    onExited: function(exitCode) {
+      if (exitCode !== 0) {
+        root.chargeLimitError = Commons.I18n.t("power.chargeLimitFailed")
+      } else {
+        root.chargeLimitError = ""
+      }
+      root.refreshBatteryInfo()
+    }
   }
 
   Timer { interval: 5000; running: root.opened; repeat: true; onTriggered: root.refresh() }
@@ -551,7 +752,6 @@ Panel {
     bar: root.bar
     text: root.batteryIcon()
     labelText: root.showPercentage && !vertical ? Commons.I18n.formatNumber(Math.round(root.batteryFraction * 100)) + "%" : ""
-    slotSize: Style.bar.iconSlot * (root.showPercentage && !vertical ? 2 : 1)
     tooltipText: ""
     onPressed: function(b) {
       if (!root.batteryPresent) return
@@ -577,18 +777,27 @@ Panel {
       implicitHeight: column.implicitHeight
       onMoveRequested: function(dx, dy) {
         if (!root.cursorActive) { root.cursorActive = true; return }
-        if (dx !== 0) root.selectProfileByDelta(dx)
-        else if (dy !== 0) root.selectProfileByDelta(dy)
+        root.moveCursor(dx, dy)
       }
-      onActivateRequested: if (root.cursorActive) root.activateSelectedProfile()
+      onActivateRequested: if (root.cursorActive) root.activateCursor()
       onCloseRequested: root.close()
       onTabRequested: function(direction) { root.switchPanel(direction) }
 
+      // x00: the card scrolls when it is taller than the screen allows.
+      Flickable {
+        id: scroller
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: column.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentHeight > height
+
+        WheelScroll { flickable: scroller }
+
       Column {
         id: column
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
+        width: scroller.width
         spacing: Style.space(14)
 
         // ---------- Hero: battery icon · title/status · percentage ----------
@@ -612,7 +821,7 @@ Panel {
           Column {
             id: heroLabels
             anchors.left: heroIcon.right
-            anchors.leftMargin: Style.space(14)
+            anchors.leftMargin: Style.heroTitleInset(heroIcon.width)
             anchors.right: heroPercent.left
             anchors.rightMargin: Style.space(10)
             anchors.verticalCenter: parent.verticalCenter
@@ -646,7 +855,8 @@ Panel {
           Text {
             id: heroPercent
             textFormat: Text.PlainText
-            text: root.reading(root.batteryInfo.percentage) || "—"
+            text: root.reading(root.batteryInfo.percentage)
+              || (root.batteryPresent ? Commons.I18n.formatNumber(Math.round(root.batteryFraction * 100)) + "%" : "—")
             color: root.bar.foreground
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.displayLarge
@@ -658,14 +868,17 @@ Panel {
           }
         }
 
-        // ---------- Battery progress bar ----------
+        // ---------- Battery progress bar (+ optional charge limit tick) ----------
         Item {
           width: parent.width
-          implicitHeight: Style.space(8)
+          implicitHeight: Style.space(12)
 
           Rectangle {
             id: barTrack
-            anchors.fill: parent
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            height: Style.space(8)
             radius: height / 2
             color: Qt.rgba(root.bar.foreground.r, root.bar.foreground.g, root.bar.foreground.b, 0.12)
           }
@@ -691,39 +904,241 @@ Panel {
               NumberAnimation { from: 0.55; to: 1.0; duration: Style.duration(950); easing.type: Easing.InOutSine }
             }
           }
+
+          // Mark the charge limit stop directly on the bar when actively enforcing it.
+          Rectangle {
+            visible: opacity > 0
+            width: Math.max(2, Style.space(2))
+            height: barTrack.height + Style.space(4)
+            radius: 1
+            x: Math.round(barTrack.width * (LayoutMirroring.enabled ? 1 - root.chargeLimitFraction : root.chargeLimitFraction)) - width / 2
+            anchors.verticalCenter: barTrack.verticalCenter
+            color: root.bar.foreground
+            opacity: root.chargeLimitFraction > 0 && root.activeChargeLimit === "on" ? 0.65 : 0
+
+            Behavior on opacity { NumberAnimation { duration: Style.duration(160) } }
+          }
         }
 
-        // ---------- Stats ----------
+        // ---------- Stats (+ optional shallow-sleep warning) ----------
         // Visibility is intentionally only gated by "we've ever loaded data" so
         // the section never collapses mid-transition. fullyCharged is *not* part
         // of the condition: UPower briefly reports FullyCharged on plug-in when
         // the battery sits above the charge-control start threshold, and we
         // refuse to flicker the whole panel for that ~1s window.
-        Row {
+        Column {
           visible: root.batteryInfo.percentage !== undefined
           width: parent.width
-          spacing: Style.space(20)
+          spacing: Style.space(8)
 
-          Column {
-            width: (parent.width - parent.spacing) / 2
-            spacing: Style.spacing.labelGap
-            InfoPair { label: Commons.I18n.t("power.batterySize"); value: root.reading(root.batteryInfo.size) }
-            InfoPair { label: Commons.I18n.t("power.chargeCycles"); value: root.reading(root.batteryInfo.cycles) || "—" }
+          Row {
+            width: parent.width
+            spacing: Style.space(20)
+
+            Column {
+              width: (parent.width - parent.spacing) / 2
+              spacing: Style.spacing.labelGap
+              InfoPair { label: Commons.I18n.t("power.batterySize"); value: root.reading(root.batteryInfo.size) }
+              InfoPair {
+                visible: !!root.batteryInfo.health
+                label: Commons.I18n.t("power.batteryHealth")
+                value: root.reading(root.batteryInfo.health)
+              }
+            }
+
+            Column {
+              width: (parent.width - parent.spacing) / 2
+              spacing: Style.spacing.labelGap
+              // x00: say what the battery is doing instead of a bare "-" when no
+              // charge is flowing (full, or plugged in with charging paused), and
+              // "Estimating…" while UPower has no reading yet.
+              InfoPair {
+                label: root.chargeThresholdActive ? Commons.I18n.t("power.chargeLimit") : (root.discharging ? Commons.I18n.t("power.timeLeft") : Commons.I18n.t("power.timeToFull"))
+                value: root.chargeThresholdActive ? (root.reading(root.batteryInfo.threshold) || "-") : root.timeText
+              }
+              InfoPair {
+                label: root.chargeThresholdActive ? Commons.I18n.t("power.batteryState") : (root.discharging ? Commons.I18n.t("power.discharging") : Commons.I18n.t("power.charging"))
+                value: root.chargeThresholdActive ? Commons.I18n.t("power.holding") : root.rateText
+              }
+              Item {
+                visible: root.sleepShort !== ""
+                width: parent.width
+                implicitHeight: sleepPair.implicitHeight
+
+                InfoPair {
+                  id: sleepPair
+                  label: Commons.I18n.t("power.lastSleep")
+                  value: root.sleepShort
+                  valueColor: root.sleepLowS0ix ? Commons.Color.warning : root.bar.foreground
+                }
+
+                MouseArea {
+                  id: sleepMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                }
+
+                PanelToolTip {
+                  visible: root.sleepTooltip !== "" && sleepMouse.containsMouse
+                  text: root.sleepTooltip
+                  fontFamily: root.bar.fontFamily
+                }
+              }
+            }
           }
 
-          Column {
-            width: (parent.width - parent.spacing) / 2
-            spacing: Style.spacing.labelGap
-            // x00: say what the battery is doing instead of a bare "-" when no
-            // charge is flowing (full, or plugged in with charging paused), and
-            // "Estimating…" while UPower has no reading yet.
-            InfoPair {
-              label: root.chargeThresholdActive ? Commons.I18n.t("power.chargeLimit") : (root.discharging ? Commons.I18n.t("power.timeLeft") : Commons.I18n.t("power.timeToFull"))
-              value: root.chargeThresholdActive ? (root.reading(root.batteryInfo.threshold) || "-") : root.timeText
+          Row {
+            visible: root.sleepLowS0ix
+            width: parent.width
+            spacing: Style.space(6)
+
+            Text {
+              id: s0ixWarnIcon
+              text: "󰀦"
+              textFormat: Text.PlainText
+              color: Commons.Color.warning
+              font.family: root.bar.fontFamily
+              font.pixelSize: Style.font.caption
+              anchors.verticalCenter: parent.verticalCenter
             }
+
+            Text {
+              text: Commons.I18n.t("power.shallowSleep").arg(root.reading(root.batteryInfo.sleep_s0ix))
+              textFormat: Text.PlainText
+              color: Commons.Color.warning
+              font.family: root.bar.fontFamily
+              font.pixelSize: Style.font.caption
+              elide: Text.ElideRight
+              width: parent.width - s0ixWarnIcon.implicitWidth - parent.spacing
+              anchors.verticalCenter: parent.verticalCenter
+            }
+          }
+        }
+
+        // ---------- Last 24 hours: level, external power, screen-on time ----------
+        // x00: a clone gets no omarchy.battery service, so this chart would
+        // only ever be empty; the x00 graphs below cover the same ground.
+        PanelSeparator {
+          visible: !!root.batteryService
+          foreground: root.bar.foreground
+        }
+
+        Column {
+          id: usageSection
+          visible: !!root.batteryService // x00
+          width: parent.width
+          spacing: Style.space(10)
+
+          readonly property int hoveredIndex: chartMouse.containsMouse
+            ? Math.max(0, Math.min(23, Math.floor(chartMouse.mouseX / usageChart.slot))) : -1
+          readonly property var hovered: hoveredIndex >= 0 ? root.usage.columns[hoveredIndex] : null
+
+          PanelSectionHeader {
+            text: Commons.I18n.t("power.batteryHistory")
+            foreground: root.bar.foreground
+            fontFamily: root.bar.fontFamily
+          }
+
+          // One column per hour, oldest first in every language: the level as
+          // a bar (dimmed where it is only the line between two readings) over
+          // a strip for the part of the hour on external power.
+          Item {
+            id: usageChart
+            width: parent.width
+            implicitHeight: levelHeight + Style.space(3) + stripHeight
+
+            readonly property real slot: width / 24
+            readonly property int levelHeight: Style.space(36)
+            readonly property int stripHeight: Style.space(3)
+
+            Repeater {
+              model: root.usage.columns
+
+              Item {
+                id: hourColumn
+                required property var modelData
+                required property int index
+
+                x: Math.round(index * usageChart.slot)
+                width: Math.round((index + 1) * usageChart.slot) - x - 1
+                height: usageChart.implicitHeight
+
+                Rectangle {
+                  visible: usageSection.hoveredIndex === hourColumn.index
+                  x: -1
+                  y: -Style.space(2)
+                  width: parent.width + 2
+                  height: parent.height + Style.space(4)
+                  radius: Style.space(2)
+                  color: Qt.rgba(root.bar.foreground.r, root.bar.foreground.g, root.bar.foreground.b, 0.14)
+                }
+
+                Rectangle {
+                  visible: hourColumn.modelData.level >= 0
+                  width: parent.width
+                  height: Math.max(1, Math.round(usageChart.levelHeight * hourColumn.modelData.level / 100))
+                  y: usageChart.levelHeight - height
+                  radius: 1
+                  color: root.bar.foreground
+                  opacity: hourColumn.modelData.measured ? 0.9 : 0.3
+                }
+
+                Rectangle {
+                  y: usageChart.implicitHeight - height
+                  width: parent.width
+                  height: usageChart.stripHeight
+                  color: Qt.rgba(root.bar.foreground.r, root.bar.foreground.g, root.bar.foreground.b, 0.12)
+
+                  Rectangle {
+                    width: Math.round(parent.width * hourColumn.modelData.plugged / 3600)
+                    height: parent.height
+                    color: Style.selectedStateColor(root.bar.foreground, Commons.Color.accent)
+                  }
+                }
+              }
+            }
+
+            MouseArea {
+              id: chartMouse
+              anchors.fill: parent
+              hoverEnabled: true
+            }
+
+            // Follows the hovered hour: its time and the level's change over it.
+            PanelToolTip {
+              visible: usageSection.hovered !== null
+              delay: 0
+              fontFamily: root.bar.fontFamily
+              x: Math.max(0, Math.min(usageChart.width - width, (usageSection.hoveredIndex + 0.5) * usageChart.slot - width / 2))
+              y: -height - Style.space(6)
+              text: {
+                var hour = usageSection.hovered
+                if (!hour) return ""
+                var from = root.usageTime(hour.start)
+                var to = root.usageTime(hour.start + 3600)
+                // A single-digit change keeps a decimal, unless that decimal is zero.
+                var change = Math.abs(hour.change) < 9.95 ? Math.round(hour.change * 10) / 10 : Math.round(hour.change)
+                if (hour.level < 0 || change === 0) return Commons.I18n.t("power.usageHourEmpty").arg(from).arg(to)
+                return (change > 0 ? Commons.I18n.t("power.usageHourGained") : Commons.I18n.t("power.usageHourUsed"))
+                  .arg(from).arg(to).arg(Commons.I18n.formatNumber(Math.abs(change), change % 1 === 0 ? 0 : 1) + "%")
+              }
+            }
+          }
+
+          Row {
+            width: parent.width
+            spacing: Style.space(20)
+
             InfoPair {
-              label: root.chargeThresholdActive ? Commons.I18n.t("power.batteryState") : (root.discharging ? Commons.I18n.t("power.discharging") : Commons.I18n.t("power.charging"))
-              value: root.chargeThresholdActive ? Commons.I18n.t("power.holding") : root.rateText
+              width: (parent.width - parent.spacing) / 2
+              label: Commons.I18n.t("power.screenOn")
+              value: root.usageDuration(root.usage.screen)
+            }
+
+            InfoPair {
+              width: (parent.width - parent.spacing) / 2
+              label: Commons.I18n.t("power.batteryUsed")
+              value: Commons.I18n.formatNumber(Math.round(root.usage.used)) + "%"
             }
           }
         }
@@ -788,17 +1203,151 @@ Panel {
               InfoPair { label: "Avg draw"; value: root.statsSession && root.statsSession.avgWatts !== null ? root.statsSession.avgWatts + " W" : "—" }
               InfoPair { label: "Peak draw"; value: root.statsSession && root.statsSession.peakWatts !== null ? root.statsSession.peakWatts + " W" : "—" }
               InfoPair { label: "Now"; value: (root.statsNow.watts > 0 ? root.statsNow.watts + " W" : (root.statsNow.onBattery ? "estimating" : "on AC")) + (root.statsNow.volts ? " · " + root.statsNow.volts + " V" : "") }
-              InfoPair { label: "Health"; value: root.statsNow.health ? root.statsNow.health + "%" : "—" }
+              // Omarchy 4.6 shows battery health in the stats at the top; this
+              // one only stands in when that reading is missing.
+              InfoPair { visible: !root.batteryInfo.health; label: "Health"; value: root.statsNow.health ? root.statsNow.health + "%" : "—" }
             }
           }
 
           InfoLabel {
             width: parent.width
-            visible: root.statsSession && root.statsSession.trackedFrom && root.statsSession.trackedFrom > root.statsSession.start + 120
+            visible: !!(root.statsSession && root.statsSession.trackedFrom && root.statsSession.trackedFrom > root.statsSession.start + 120)
             wrapMode: Text.WordWrap
             opacity: 0.4
             font.pixelSize: Style.font.caption
             text: "Screen tracking since " + root.fmtClock(root.statsSession ? root.statsSession.trackedFrom : 0)
+          }
+        }
+
+        // ---------- Battery saver: charge limit toggle (+ contextual one-time top-up) ----------
+        PanelSeparator {
+          visible: root.chargeLimitSupported
+          foreground: root.bar.foreground
+        }
+
+        Column {
+          visible: root.chargeLimitSupported
+          width: parent.width
+          spacing: Style.space(10)
+
+          PanelSectionHeader {
+            text: Commons.I18n.t("power.batterySaver")
+            foreground: root.bar.foreground
+            fontFamily: root.bar.fontFamily
+          }
+
+          // The two switches sit as close as the battery stats lines above.
+          Column {
+            width: parent.width
+            spacing: Style.spacing.labelGap
+
+            Item {
+              width: parent.width
+              implicitHeight: limitLabel.implicitHeight
+
+              InfoLabel {
+                id: limitLabel
+                text: root.chargeLimitLabel
+                elide: Text.ElideRight
+                anchors.left: parent.left
+                anchors.right: limitSwitch.left
+                anchors.rightMargin: Style.space(8)
+              }
+
+              ToggleSwitch {
+                id: limitSwitch
+                checked: root.chargeLimitEnabled
+                busy: limitProc.running
+                trackHeight: Math.round(limitLabel.font.pixelSize * 1.2)
+                cursorPad: Style.space(3)
+                hasCursor: root.cursorActive && root.focusRow === "limit"
+                foreground: root.bar.foreground
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                onHovered: function(h) {
+                  if (h) {
+                    root.cursorActive = true
+                    root.focusRow = "limit"
+                  }
+                }
+                onToggled: root.toggleChargeLimit()
+              }
+            }
+
+            // Collapsing container matching the Wi-Fi band pills so toggling the
+            // charge limit smoothly slides the section below instead of snapping.
+            Item {
+              id: topUpClip
+              width: parent.width
+              // Clip only while collapsing/expanding so topUpSwitch's outer cursor
+              // ring isn't trimmed along the right/vertical edges at rest.
+              clip: height < topUpRow.implicitHeight
+              visible: height > 0
+              height: root.showTopUpButton ? topUpRow.implicitHeight : 0
+              opacity: root.showTopUpButton ? 1 : 0
+
+              Behavior on height {
+                NumberAnimation { duration: Style.duration(140); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+              }
+              Behavior on opacity {
+                NumberAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic }
+              }
+
+              Item {
+                id: topUpRow
+                width: parent.width
+                implicitHeight: topUpLabel.implicitHeight
+
+                InfoLabel {
+                  id: topUpLabel
+                  text: Commons.I18n.t("power.topUpOnce")
+                  font.italic: true
+                  elide: Text.ElideRight
+                  anchors.left: parent.left
+                  anchors.right: topUpSwitch.left
+                  anchors.rightMargin: Style.space(8)
+                  anchors.verticalCenter: parent.verticalCenter
+                }
+
+                ToggleSwitch {
+                  id: topUpSwitch
+                  checked: root.toppingUpOnce
+                  busy: limitProc.running
+                  interactive: false
+                  cursorRing: true
+                  trackHeight: Math.round(limitLabel.font.pixelSize * 1.2)
+                  cursorPad: Style.space(3)
+                  hasCursor: root.cursorActive && root.focusRow === "topup"
+                  foreground: root.bar.foreground
+                  anchors.right: parent.right
+                  anchors.verticalCenter: parent.verticalCenter
+                }
+
+                MouseArea {
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onContainsMouseChanged: {
+                    if (containsMouse) {
+                      root.cursorActive = true
+                      root.focusRow = "topup"
+                    }
+                  }
+                  onClicked: root.toggleTopUpOnce()
+                }
+              }
+            }
+          }
+
+          Text {
+            visible: root.chargeLimitError !== ""
+            text: root.chargeLimitError
+            textFormat: Text.PlainText
+            color: Commons.Color.urgent
+            font.family: root.bar.fontFamily
+            font.pixelSize: Style.font.caption
+            elide: Text.ElideRight
+            width: parent.width
           }
         }
 
@@ -842,11 +1391,12 @@ Panel {
                 verticalPadding: Style.spacing.controlPaddingY + Style.space(2)
                 bordered: true
                 active: root.activeProfile === modelData
-                hasCursor: root.cursorActive && root.profileIndex === index
+                hasCursor: root.cursorActive && root.focusRow === "profile" && root.profileIndex === index
                 onClicked: root.setProfile(modelData)
                 onHovered: function(h) {
                   if (h) {
                     root.cursorActive = true
+                    root.focusRow = "profile"
                     root.profileIndex = index
                   }
                 }
@@ -855,59 +1405,47 @@ Panel {
           }
         }
 
-        // ---------- x00: screensaver, stay awake, smooth mode ----------
+        // ---------- x00: settings below the power profile ----------
+        // Three dropdowns, closed by default; each header shows its current
+        // state. Sliders snap to sensible stops and apply on release.
         PanelSeparator {
           foreground: root.bar.foreground
         }
 
         Column {
           width: parent.width
-          spacing: Style.space(6)
+          spacing: Style.space(4)
 
-          Toggle {
-            width: parent.width
-            label: "Screensaver"
-            description: root.screensaverOn ? "Starts when the laptop is idle" : "Off: the screensaver never starts"
-            checked: root.screensaverOn
-            foreground: root.bar.foreground
-            fontFamily: root.bar.fontFamily
-            onClicked: root.runToggle(["omarchy-toggle", "screensaver-off", "toggle"])
-          }
+          X00Section {
+            title: "Screensaver"
+            summary: root.screensaverOn ? "On · " + root.durationLabel(root.screensaverDelay) : "Off"
+            expanded: root.openScreensaver
+            onToggled: root.openScreensaver = !root.openScreensaver
 
-          // Screensaver delay: how long the laptop idles before it starts.
-          Column {
-            width: parent.width
-            spacing: Style.space(4)
-            visible: root.screensaverOn
-
-            Row {
-              id: delayRow
+            Toggle {
               width: parent.width
-              spacing: Style.space(4)
-              readonly property real cellWidth: (width - spacing * (root.screensaverDelays.length - 1)) / root.screensaverDelays.length
+              label: "Screensaver"
+              description: root.screensaverOn ? "Starts when the laptop is idle" : "Off: the screensaver never starts"
+              checked: root.screensaverOn
+              foreground: root.bar.foreground
+              fontFamily: root.bar.fontFamily
+              onClicked: root.runToggle(["omarchy-toggle", "screensaver-off", "toggle"])
+            }
 
-              Repeater {
-                model: root.screensaverDelays
-                Button {
-                  required property var modelData
-                  width: delayRow.cellWidth
-                  text: root.delayLabel(modelData)
-                  fontSize: Style.font.bodySmall
-                  foreground: root.bar.foreground
-                  fontFamily: root.bar.fontFamily
-                  bordered: true
-                  active: root.screensaverDelay === modelData
-                  onClicked: root.runToggle([root.screensaverDelayBin, String(modelData)])
-                }
-              }
+            X00StepSlider {
+              visible: root.screensaverOn
+              title: "Starts after"
+              steps: root.screensaverDelays
+              current: root.screensaverDelay
+              onPicked: function(seconds) { root.runToggle([root.screensaverDelayBin, String(seconds)]) }
             }
 
             Text {
               width: parent.width
-              visible: root.screensaverDelay >= root.lockDelay
+              visible: root.screensaverOn && root.screensaverDelay >= root.lockDelay
               wrapMode: Text.WordWrap
               textFormat: Text.PlainText
-              text: "The lock comes first at " + root.delayLabel(root.lockDelay) + ", so the screensaver shows behind the lock screen."
+              text: "The lock comes first at " + root.durationLabel(root.lockDelay) + ", so the screensaver shows behind the lock screen."
               color: root.bar.foreground
               opacity: 0.6
               font.family: root.bar.fontFamily
@@ -915,73 +1453,207 @@ Panel {
             }
           }
 
-          Toggle {
-            width: parent.width
-            label: "Stay awake"
-            description: root.stayAwake ? "No idle lock, screensaver or sleep" : "Idles, locks and sleeps as usual"
-            checked: root.stayAwake
-            foreground: root.bar.foreground
-            fontFamily: root.bar.fontFamily
-            onClicked: root.runToggle(["omarchy-toggle-idle", "toggle"])
-          }
+          X00Section {
+            title: "Screen & sleep"
+            summary: root.stayAwakeLive ? "Stay awake"
+              : (root.screenOffDelay ? "Screen off " + root.durationLabel(root.screenOffDelay) : "Screen stays on")
+                + " · " + (root.sleepDelay ? "sleep " + root.durationLabel(root.sleepDelay) : "no sleep")
+            expanded: root.openIdle
+            onToggled: root.openIdle = !root.openIdle
 
-          Toggle {
-            width: parent.width
-            label: "Smooth mode"
-            description: root.smoothMode ? "Performance on battery too, glass blur off" : "Battery life first; turn on for smoother scrolling"
-            checked: root.smoothMode
-            foreground: root.bar.foreground
-            fontFamily: root.bar.fontFamily
-            onClicked: root.runToggle([root.smoothModeBin, "toggle"])
-          }
-
-          // Screen off and sleep after idle.
-          Repeater {
-            model: [
-              { title: "Screen off after", key: "screen-off", choices: root.screenOffDelays },
-              { title: "Sleep after", key: "sleep", choices: root.sleepDelays }
-            ]
-
-            Column {
-              id: timerBlock
-              required property var modelData
+            Toggle {
               width: parent.width
-              spacing: Style.space(4)
-              topPadding: Style.space(4)
+              label: "Stay awake"
+              description: root.stayAwake ? "No idle lock, screensaver or sleep" : "Idles, locks and sleeps as usual"
+              checked: root.stayAwake
+              foreground: root.bar.foreground
+              fontFamily: root.bar.fontFamily
+              onClicked: root.runToggle(["omarchy-toggle-idle", "toggle"])
+            }
 
-              Text {
-                textFormat: Text.PlainText
-                text: timerBlock.modelData.title + (root.stayAwakeLive ? "  (paused: Stay awake)" : "")
-                color: root.bar.foreground
-                opacity: 0.6
-                font.family: root.bar.fontFamily
-                font.pixelSize: Style.font.bodySmall
-              }
+            X00StepSlider {
+              title: "Screen off after" + (root.stayAwakeLive ? "  (paused)" : "")
+              steps: root.screenOffDelays
+              current: root.screenOffDelay
+              onPicked: function(seconds) { root.runToggle([root.idleTimersBin, "screen-off", String(seconds)]) }
+            }
 
-              Row {
-                id: timerRow
-                width: parent.width
-                spacing: Style.space(4)
-                readonly property real cellWidth: (width - spacing * (timerBlock.modelData.choices.length - 1)) / timerBlock.modelData.choices.length
+            X00StepSlider {
+              title: "Sleep after" + (root.stayAwakeLive ? "  (paused)" : "")
+              steps: root.sleepDelays
+              current: root.sleepDelay
+              onPicked: function(seconds) { root.runToggle([root.idleTimersBin, "sleep", String(seconds)]) }
+            }
+          }
 
-                Repeater {
-                  model: timerBlock.modelData.choices
-                  Button {
-                    required property var modelData
-                    width: timerRow.cellWidth
-                    text: root.delayChoiceLabel(modelData)
-                    fontSize: Style.font.bodySmall
-                    foreground: root.bar.foreground
-                    fontFamily: root.bar.fontFamily
-                    bordered: true
-                    active: (timerBlock.modelData.key === "sleep" ? root.sleepDelay : root.screenOffDelay) === modelData
-                    onClicked: root.runToggle([root.idleTimersBin, timerBlock.modelData.key, String(modelData)])
-                  }
-                }
-              }
+          X00Section {
+            title: "Performance"
+            summary: root.smoothMode ? "Smooth mode" : "Battery first"
+            expanded: root.openPerformance
+            onToggled: root.openPerformance = !root.openPerformance
+
+            Toggle {
+              width: parent.width
+              label: "Smooth mode"
+              description: root.smoothMode ? "Performance on battery too, glass blur off" : "Battery life first; turn on for smoother scrolling"
+              checked: root.smoothMode
+              foreground: root.bar.foreground
+              fontFamily: root.bar.fontFamily
+              onClicked: root.runToggle([root.smoothModeBin, "toggle"])
             }
           }
         }
+      }
+      } // x00: Flickable
+    }
+  }
+
+  // x00: a dropdown section: a header row (title, current state, chevron)
+  // that opens and closes the controls below it.
+  component X00Section: Column {
+    id: section
+    property string title: ""
+    property string summary: ""
+    property bool expanded: false
+    signal toggled()
+    default property alias body: sectionBody.data
+
+    width: parent.width
+    spacing: 0
+
+    Item {
+      width: parent.width
+      implicitHeight: Math.max(sectionTitle.implicitHeight, sectionSummary.implicitHeight) + Style.space(14)
+
+      Rectangle {
+        anchors.fill: parent
+        radius: Style.space(6)
+        color: root.bar.foreground
+        opacity: headerMouse.containsMouse ? 0.06 : 0
+      }
+
+      Text {
+        id: sectionTitle
+        anchors.left: parent.left
+        anchors.leftMargin: Style.space(6)
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: section.title
+        color: root.bar.foreground
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.body
+        font.bold: true
+      }
+
+      Text {
+        id: sectionSummary
+        anchors.right: chevron.left
+        anchors.rightMargin: Style.space(8)
+        anchors.left: sectionTitle.right
+        anchors.leftMargin: Style.space(12)
+        anchors.verticalCenter: parent.verticalCenter
+        horizontalAlignment: Text.AlignRight
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+        text: section.summary
+        color: root.bar.foreground
+        opacity: 0.6
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.bodySmall
+      }
+
+      Text {
+        id: chevron
+        anchors.right: parent.right
+        anchors.rightMargin: Style.space(6)
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: "\uf078"
+        color: root.bar.foreground
+        opacity: 0.7
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.caption
+        rotation: section.expanded ? 180 : 0
+        Behavior on rotation { NumberAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic } }
+      }
+
+      MouseArea {
+        id: headerMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: section.toggled()
+      }
+    }
+
+    Item {
+      width: parent.width
+      clip: true
+      height: section.expanded ? sectionBody.implicitHeight + Style.space(10) : 0
+      visible: height > 0
+      Behavior on height { NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic } }
+
+      Column {
+        id: sectionBody
+        y: Style.space(4)
+        x: Style.space(6)
+        width: parent.width - Style.space(12)
+        spacing: Style.space(8)
+      }
+    }
+  }
+
+  // x00: a slider over fixed stops (seconds); applies when released.
+  component X00StepSlider: Column {
+    id: stepSlider
+    property string title: ""
+    property var steps: []
+    property int current: 0
+    signal picked(int seconds)
+
+    width: parent.width
+    spacing: Style.space(2)
+
+    readonly property int liveIndex: Math.max(0, Math.min(steps.length - 1, Math.round(slider.liveValue)))
+
+    Item {
+      width: parent.width
+      implicitHeight: sliderTitle.implicitHeight
+
+      Text {
+        id: sliderTitle
+        anchors.left: parent.left
+        textFormat: Text.PlainText
+        text: stepSlider.title
+        color: root.bar.foreground
+        opacity: 0.6
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.bodySmall
+      }
+
+      Text {
+        anchors.right: parent.right
+        textFormat: Text.PlainText
+        text: stepSlider.steps.length ? root.durationLabel(stepSlider.steps[stepSlider.liveIndex]) : ""
+        color: root.bar.foreground
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.bodySmall
+        font.bold: true
+      }
+    }
+
+    PanelSlider {
+      id: slider
+      width: parent.width
+      bar: root.bar
+      minimum: 0
+      maximum: Math.max(1, stepSlider.steps.length - 1)
+      step: 1
+      integer: true
+      value: root.stepIndex(stepSlider.steps, stepSlider.current)
+      onReleased: function(v) {
+        var seconds = stepSlider.steps[Math.max(0, Math.min(stepSlider.steps.length - 1, Math.round(v)))]
+        if (seconds !== stepSlider.current) stepSlider.picked(seconds)
       }
     }
   }
@@ -989,13 +1661,14 @@ Panel {
   component InfoPair: Row {
     property string label: ""
     property string value: ""
+    property color valueColor: root.bar.foreground
 
     width: parent.width
     spacing: Style.space(8)
 
     InfoLabel { text: label }
     Item { width: Math.max(0, parent.width - parent.children[0].implicitWidth - parent.children[2].implicitWidth - parent.spacing * 2); height: 1 }
-    InfoValue { text: value }
+    InfoValue { text: value; color: valueColor }
   }
 
   component InfoLabel: Text {

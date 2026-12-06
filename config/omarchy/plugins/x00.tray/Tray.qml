@@ -47,9 +47,11 @@ BarWidget {
   readonly property bool holdOpen: trayMenuOpen || managePopupOpen || barDragging || (!!bar && bar.traySectionPopoutOpen === true)
   // The mark under the bar sits under the icon whose menu is open.
   readonly property Item openPanelIndicatorItem: trayMenuOpen ? activeTrayAnchor : null
-  // Match Waybar's group/tray-expander drawer transition-duration.
-  readonly property int animationDuration: 600
+  // Expand briskly on hover and collapse slightly faster so the drawer stays crisp.
+  readonly property int expandDuration: 200
+  readonly property int collapseDuration: 135
   // x00: the drawer is always open; there is no chevron to toggle it.
+  readonly property bool drawerOpen: true
   property real revealProgress: 1
   readonly property real revealExtent: drawerExtent * revealProgress
   // The pinned icons sit against the tray's fixed edge with the chevron past
@@ -143,7 +145,17 @@ BarWidget {
   }
 
   function openTrayMenu(item, anchorItem, mouse) {
-    if (!item || !item.menu) {
+    if (!item) return
+
+    // Apps that draw their own context menu (Windows apps under Wine) publish
+    // no D-Bus menu, and Quickshell can only show D-Bus menus. Ask the app
+    // for its menu instead.
+    if (!item.hasMenu) {
+      Util.execArgv(["omarchy-tray-context-menu", item.id])
+      return
+    }
+
+    if (!item.menu) {
       var point = anchorItem.QsWindow.contentItem.mapFromItem(anchorItem, mouse.x, mouse.y)
       item.display(anchorItem.QsWindow.window, point.x, point.y)
       return
@@ -250,8 +262,27 @@ BarWidget {
   implicitWidth: root.vertical ? root.barSize : trayContent.implicitWidth
   implicitHeight: root.vertical ? trayContent.implicitHeight : root.barSize
 
-  Behavior on revealProgress {
-    NumberAnimation { duration: Style.duration(root.animationDuration); easing.type: Easing.OutCubic }
+  Component.onCompleted: revealProgress = drawerOpen ? 1 : 0
+
+  onDrawerOpenChanged: {
+    revealAnimation.stop()
+    var target = drawerOpen ? 1 : 0
+    var duration = Style.duration(drawerOpen ? expandDuration : collapseDuration)
+    if (duration <= 0) {
+      revealProgress = target
+      return
+    }
+    revealAnimation.to = target
+    revealAnimation.duration = duration
+    revealAnimation.start()
+  }
+
+  NumberAnimation {
+    id: revealAnimation
+    target: root
+    property: "revealProgress"
+    easing.type: Easing.Bezier
+    easing.bezierCurve: Style.easeOut
   }
 
   // The section from `start`, `length` long along the bar, as far as the
@@ -277,6 +308,7 @@ BarWidget {
     Item {
       id: horizontalTrayRoot
 
+      // x00: no chevron, so it takes no room.
       readonly property int chevronWidth: 0
       readonly property var sectionShown: root.shownSection(drawerArea.x + trayClip.x, trayClip.width, drawerArea.x + trayClip.x + drawerContent.x + section.x, section.width)
 
@@ -297,13 +329,14 @@ BarWidget {
         BarIconButton {
           id: expandIcon
           bar: root.bar
+          // x00: chevron hidden; the drawer is always open.
           visible: false
           width: 0
           height: implicitHeight
           x: root.fixedAtStart ? root.revealExtent : 0
           text: root.fixedAtStart ? "\uf054" : "\uf053"
           onPressed: function(button) {
-            if (button === Qt.RightButton) root.managePopupOpen = !root.managePopupOpen
+            if (button === Qt.LeftButton || button === Qt.RightButton) root.managePopupOpen = !root.managePopupOpen
           }
         }
 
@@ -368,6 +401,7 @@ BarWidget {
     Item {
       id: verticalTrayRoot
 
+      // x00: no chevron, so it takes no room.
       readonly property int chevronHeight: 0
       readonly property var sectionShown: root.shownSection(drawerArea.y + trayClip.y, trayClip.height, drawerArea.y + trayClip.y + drawerContent.y + section.y, section.height)
 
@@ -388,6 +422,7 @@ BarWidget {
         BarIconButton {
           id: expandIcon
           bar: root.bar
+          // x00: chevron hidden; the drawer is always open.
           visible: false
           width: 0
           height: 0
@@ -395,7 +430,7 @@ BarWidget {
           text: root.fixedAtStart ? "\uf054" : "\uf053"
           textRotation: 90
           onPressed: function(button) {
-            if (button === Qt.RightButton) root.managePopupOpen = !root.managePopupOpen
+            if (button === Qt.LeftButton || button === Qt.RightButton) root.managePopupOpen = !root.managePopupOpen
           }
         }
 
@@ -460,115 +495,154 @@ BarWidget {
     owner: root
     bar: root.bar
     open: root.managePopupOpen
+    onVisibleChanged: if (!visible) manageFlick.contentY = 0
     contentWidth: managePopup.fittedContentWidth(Style.space(300))
-    contentHeight: managePopup.fittedContentHeight(manageColumn.implicitHeight)
+    contentHeight: managePopup.fittedContentHeight(
+      manageHeader.implicitHeight + (root.allItems.length > 0 ? manageColumn.spacing + manageListColumn.implicitHeight : 0),
+      Style.space(420)
+    )
 
     Column {
       id: manageColumn
       anchors.fill: parent
       spacing: Style.space(8)
 
-      Text {
-        text: Commons.I18n.t("tray.title")
-        textFormat: Text.PlainText
-        color: root.foreground
-        font.family: root.fontFamily
-        font.pixelSize: Style.font.body
-        font.bold: true
-      }
-
-      Text {
-        text: Commons.I18n.t("tray.help")
-        textFormat: Text.PlainText
-        color: Qt.darker(root.foreground, 1.4)
-        font.family: root.fontFamily
-        font.pixelSize: Style.font.caption
-        wrapMode: Text.WordWrap
+      Column {
+        id: manageHeader
         width: parent.width
+        spacing: Style.space(8)
+
+        Text {
+          text: Commons.I18n.t("tray.title")
+          textFormat: Text.PlainText
+          color: root.foreground
+          font.family: root.fontFamily
+          font.pixelSize: Style.font.body
+          font.bold: true
+        }
+
+        Text {
+          text: Commons.I18n.t("tray.help")
+          textFormat: Text.PlainText
+          color: Qt.darker(root.foreground, 1.4)
+          font.family: root.fontFamily
+          font.pixelSize: Style.font.caption
+          wrapMode: Text.WordWrap
+          width: parent.width
+        }
+
+        Text {
+          visible: root.allItems.length === 0
+          text: Commons.I18n.t("tray.empty")
+          textFormat: Text.PlainText
+          color: Qt.darker(root.foreground, 1.5)
+          font.family: root.fontFamily
+          font.pixelSize: Style.font.bodySmall
+          font.italic: true
+        }
       }
 
-      Text {
-        visible: root.allItems.length === 0
-        text: Commons.I18n.t("tray.empty")
-        textFormat: Text.PlainText
-        color: Qt.darker(root.foreground, 1.5)
-        font.family: root.fontFamily
-        font.pixelSize: Style.font.bodySmall
-        font.italic: true
-      }
+      Flickable {
+        id: manageFlick
+        visible: root.allItems.length > 0
+        width: manageColumn.width
+        height: Math.max(0, manageColumn.height - manageHeader.height - manageColumn.spacing)
+        contentWidth: width
+        contentHeight: manageListColumn.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.VerticalFlick
+        interactive: contentHeight > height
 
-      Repeater {
-        model: root.allItems
-        delegate: Item {
-          id: rowRoot
-          required property var modelData
-          required property int index
-          width: manageColumn.width
-          implicitHeight: 28
+        ScrollBar.vertical: ScrollBar {
+          id: manageScrollBar
+          policy: ScrollBar.AsNeeded
+        }
 
-          readonly property string itemId: String(modelData.id || "")
-          readonly property string displayName: {
-            var t = String(modelData.title || "").trim()
-            if (t) return t
-            var tt = String(modelData.tooltipTitle || "").trim()
-            if (tt) return tt
-            var id = String(modelData.id || "")
-            var slash = id.lastIndexOf("/")
-            return slash !== -1 ? id.substring(slash + 1) : (id || Commons.I18n.t("tray.unknown"))
-          }
-          readonly property bool isPinned: root.pinnedIds.indexOf(itemId) !== -1
-          readonly property bool isHidden: root.hiddenIds.indexOf(itemId) !== -1
+        WheelScroll {
+          flickable: manageFlick
+          stepHeight: 28 + manageListColumn.spacing
+        }
 
-          TrayIcon {
-            id: rowIcon
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            width: 16
-            height: 16
-            icon: rowRoot.modelData.icon
-          }
+        Column {
+          id: manageListColumn
+          width: manageFlick.width - (manageFlick.interactive ? manageScrollBar.width + Style.space(4) : 0)
+          spacing: Style.space(8)
 
-          Text {
-            textFormat: Text.PlainText
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: rowIcon.right
-            anchors.leftMargin: Style.space(10)
-            anchors.right: rowHideBtn.left
-            anchors.rightMargin: Style.space(8)
-            text: rowRoot.displayName
-            color: root.foreground
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.bodySmall
-            elide: Text.ElideRight
-          }
+          Repeater {
+            model: root.allItems
+            delegate: Item {
+              id: rowRoot
+              required property var modelData
+              required property int index
+              width: manageListColumn.width
+              implicitHeight: 28
 
-          Button {
-            id: rowPinBtn
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.right: parent.right
-            iconText: "\uf08d"
-            text: rowRoot.isPinned ? Commons.I18n.t("tray.unpin") : Commons.I18n.t("tray.pin")
-            foreground: root.foreground
-            horizontalPadding: 8
-            verticalPadding: 3
-            iconSize: Style.font.bodySmall
-            fontSize: Style.font.bodySmall
-            onClicked: root.togglePin(rowRoot.itemId)
-          }
+              readonly property string itemId: String(modelData.id || "")
+              readonly property string displayName: {
+                var t = String(modelData.title || "").trim()
+                if (t) return t
+                var tt = String(modelData.tooltipTitle || "").trim()
+                if (tt) return tt
+                var id = String(modelData.id || "")
+                var slash = id.lastIndexOf("/")
+                return slash !== -1 ? id.substring(slash + 1) : (id || Commons.I18n.t("tray.unknown"))
+              }
+              readonly property bool isPinned: root.pinnedIds.indexOf(itemId) !== -1
+              readonly property bool isHidden: root.hiddenIds.indexOf(itemId) !== -1
 
-          Button {
-            id: rowHideBtn
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.right: rowPinBtn.left
-            anchors.rightMargin: Style.space(6)
-            iconText: "\uf06e"
-            text: rowRoot.isHidden ? Commons.I18n.t("tray.show") : Commons.I18n.t("tray.hide")
-            foreground: root.foreground
-            horizontalPadding: 8
-            verticalPadding: 3
-            iconSize: Style.font.bodySmall
-            fontSize: Style.font.bodySmall
-            onClicked: root.toggleHide(rowRoot.itemId)
+              TrayIcon {
+                id: rowIcon
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                width: 16
+                height: 16
+                icon: rowRoot.modelData.icon
+              }
+
+              Text {
+                textFormat: Text.PlainText
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: rowIcon.right
+                anchors.leftMargin: Style.space(10)
+                anchors.right: rowHideBtn.left
+                anchors.rightMargin: Style.space(8)
+                text: rowRoot.displayName
+                color: root.foreground
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.bodySmall
+                elide: Text.ElideRight
+              }
+
+              Button {
+                id: rowPinBtn
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: parent.right
+                iconText: "\uf08d"
+                text: rowRoot.isPinned ? Commons.I18n.t("tray.unpin") : Commons.I18n.t("tray.pin")
+                foreground: root.foreground
+                horizontalPadding: 8
+                verticalPadding: 3
+                iconSize: Style.font.bodySmall
+                fontSize: Style.font.bodySmall
+                onClicked: root.togglePin(rowRoot.itemId)
+              }
+
+              Button {
+                id: rowHideBtn
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: rowPinBtn.left
+                anchors.rightMargin: Style.space(6)
+                iconText: "\uf06e"
+                text: rowRoot.isHidden ? Commons.I18n.t("tray.show") : Commons.I18n.t("tray.hide")
+                foreground: root.foreground
+                horizontalPadding: 8
+                verticalPadding: 3
+                iconSize: Style.font.bodySmall
+                fontSize: Style.font.bodySmall
+                onClicked: root.toggleHide(rowRoot.itemId)
+              }
+            }
           }
         }
       }
@@ -699,6 +773,11 @@ BarWidget {
         interactive: contentHeight > height
 
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+        WheelScroll {
+          flickable: trayMenuFlick
+          stepHeight: Style.space(30)
+        }
 
         Column {
           id: trayMenuColumn
@@ -921,11 +1000,16 @@ BarWidget {
           mouse.accepted = true
         } else if (mouse.button === Qt.MiddleButton) {
           trayItemRoot.modelData.secondaryActivate()
-        } else if (trayItemRoot.modelData.onlyMenu || root.leftClickOpensMenu(trayItemRoot.modelData)) {
+        } else if (trayItemRoot.modelData.onlyMenu || root.leftClickOpensMenu(trayItemRoot.modelData)) { // x00: Claude icon left-click opens its menu
           trayItemRoot.displayMenu(mouse)
         } else {
           trayItemRoot.modelData.activate()
         }
+      }
+      // A double-click's second click lands here, not in onClicked.
+      onDoubleClicked: function(mouse) {
+        if (mouse.button === Qt.LeftButton && TrayModel.activatesOnDoubleClick(trayItemRoot.modelData))
+          trayItemRoot.modelData.activate()
       }
       onWheel: function(wheel) {
         trayItemRoot.modelData.scroll(wheel.angleDelta.y, false)

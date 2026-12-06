@@ -35,11 +35,18 @@ Item {
   property string doneFile: ""
   property string filterText: ""
   property var doneFilesToRelease: []
-  // Themes open from rows the shell already holds, so the picker shows without
-  // waiting on omarchy-theme-switcher; each open refreshes them behind it.
+  // Themes and backgrounds open from rows the shell already holds, so the
+  // picker shows without waiting on a directory scan; each open refreshes them
+  // behind it.
   property string themeRows: ""
   property bool themeMode: false
   property bool themeOpenPending: false
+  property string backgroundRows: ""
+  property bool backgroundMode: false
+  property bool backgroundOpenPending: false
+  property int backgroundRowsGeneration: 0
+  property string currentBackgroundPath: ""
+  property string initialBackgroundSelection: ""
   property var extraThemeNames: []
   property var stockThemeNames: []
   property bool stockThemesKnown: false
@@ -51,12 +58,16 @@ Item {
   // A heart on each wallpaper (click it, or press H) keeps it in
   // ~/Pictures/Wallhaven/Favorites through x00-wall-fav; the Favorites button
   // (or F) shows only those. Themes and other image pickers are unchanged.
+  // 4.6 opens backgrounds from cached rows (backgroundMode); the dir check
+  // still covers omarchy-theme-bg-switcher run from a terminal.
   readonly property string favDir: Quickshell.env("HOME") + "/Pictures/Wallhaven/Favorites"
   readonly property string favScript: Quickshell.env("HOME") + "/.local/bin/x00-wall-fav"
-  readonly property bool backgroundMode: !themeMode && String(imageDirs).indexOf("/omarchy/current/theme/backgrounds") !== -1
+  readonly property bool x00Backgrounds: !themeMode && (backgroundMode || String(imageDirs).indexOf("/omarchy/current/theme/backgrounds") !== -1)
   property bool favView: false
+  property bool favLoaded: false
   property var favPaths: ({})
   property bool favEmptyHint: false
+  property var x00SelectedHeart: null
   // Bound to the central [image-picker] section in shell.toml via Commons.Color.qml.
   // `dimColor` tints unselected slices and text outlines against the desktop
   // behind the picker; it intentionally tracks the foundational background,
@@ -71,18 +82,33 @@ Item {
   property int sliceHeight: 432
   property int sliceSpacing: -30
   property int skewOffset: 28
-  property int bottomChromeHeight: (showLabels ? (filterable ? 104 : 74) : (filterable ? 60 : 30)) + (backgroundMode ? 56 : 0)
+  // x00: room for the Wallpapers | Favorites row.
+  property int bottomChromeHeight: (showLabels ? (filterable ? 104 : 74) : (filterable ? 60 : 30)) + (x00Backgrounds ? 56 : 0)
   // Render only what fits on this display, plus one prefetch slice per side.
   readonly property int previewRadius: Math.max(1, Math.min(16, Math.ceil((panel.width - expandedWidth) / (2 * (sliceWidth + sliceSpacing))) + 1))
   onPreviewRadiusChanged: updateVisibleItems()
 
-  onOpenedChanged: if (!opened) { layoutSettled = false; renderedFrames = 0; deleteConfirmOpen = false; pendingDeleteTheme = ""; deleteSelectionPath = ""; awaitingDeleteRefresh = false }
+  property var scrubAnchor: null
+
+  onOpenedChanged: {
+    disarmPointer()
+    if (!opened) { layoutSettled = false; renderedFrames = 0; deleteConfirmOpen = false; pendingDeleteTheme = ""; deleteSelectionPath = ""; awaitingDeleteRefresh = false }
+  }
+  onDeleteConfirmOpenChanged: disarmPointer()
+
+  PointerMoveGate {
+    id: pointerGate
+  }
 
   PreviewHold {
     id: previewHold
     active: root.opened
-    // The selected preview decodes first again on the next open.
-    onHeldChanged: if (!held) root.neighborImagesEnabled = false
+    // Release delegates and reset decode ordering once the grace period ends.
+    onHeldChanged: {
+      if (!held) root.neighborImagesEnabled = false
+      root.updateVisibleItems()
+      if (held) Qt.callLater(root.enableNeighborsWhenReady)
+    }
   }
 
   function scriptPath(name) {
@@ -156,6 +182,11 @@ Item {
     return ImagePickerModel.firstMatchingIndex(imageArray, filterText)
   }
 
+  function disarmPointer() {
+    pointerGate.reset()
+    scrubAnchor = null
+  }
+
   function select(index, immediate) {
     if (imageArray.length === 0) return
     if (index < 0) index = 0
@@ -164,6 +195,33 @@ Item {
     if (index === selectedIndex && immediate !== true) return
 
     selectedIndex = index
+  }
+
+  function selectFromKeyboard(direction) {
+    disarmPointer()
+    selectAdjacent(direction)
+  }
+
+  // x00: is a scrubBand point over the selected card's heart?
+  function x00OverHeart(pos) {
+    var h = x00SelectedHeart
+    if (!h || !h.visible) return false
+    var p = h.mapFromItem(scrubBand, pos.x, pos.y)
+    return p.x >= 0 && p.y >= 0 && p.x <= h.width && p.y <= h.height
+  }
+
+  function handlePointerMove(pos) {
+    if (matchingImageIndices.length === 0 || !pointerGate.moved(scrubBand, pos)) return
+    // x00: resting on the heart never scrubs the selection away from it.
+    if (x00OverHeart(pos)) return
+
+    var readingX = carousel.mirrored ? scrubBand.width - pos.x : pos.x
+    var currentPos = matchingImageIndices.indexOf(selectedIndex)
+    if (!scrubAnchor) {
+      scrubAnchor = ImagePickerModel.createScrubAnchor(matchingImageIndices.length, currentPos, readingX, scrubBand.width)
+    }
+
+    select(matchingImageIndices[ImagePickerModel.scrubPosition(matchingImageIndices.length, currentPos, scrubAnchor, readingX)])
   }
 
   function selectAdjacent(direction) {
@@ -181,6 +239,7 @@ Item {
   }
 
   function updateFilter(nextFilterText) {
+    disarmPointer()
     filterText = nextFilterText
 
     if (!itemMatches(selectedIndex)) {
@@ -214,6 +273,16 @@ Item {
       return
     }
 
+    if (backgroundMode) {
+      backgroundMode = false
+      root.opened = false
+      if (path) {
+        root.currentBackgroundPath = path
+        Util.execArgv(["omarchy-theme-bg-set", path])
+      }
+      return
+    }
+
     if (!path || !selectionFile) {
       cancel()
       return
@@ -232,6 +301,7 @@ Item {
 
   function cancel() {
     themeOpenPending = false
+    backgroundOpenPending = false
 
     if (requestActive)
       finishDoneFile(doneFile)
@@ -245,6 +315,7 @@ Item {
   function closeSelector(nextDoneFile) {
     requestSerial += 1
     themeOpenPending = false
+    backgroundOpenPending = false
 
     if (requestActive)
       finishDoneFile(doneFile)
@@ -262,15 +333,16 @@ Item {
   function loadRows(rows, reveal) {
     var newImages = ImagePickerModel.loadRows(rows)
 
-    // No favourites (yet): stay on the wallpapers and say how to add one.
+    // x00: no favourites (left): back to the wallpapers, saying how to add one.
     if (favView && newImages.length === 0) {
       favView = false
       favEmptyHint = true
       favHintTimer.restart()
-      if (imageArray.length > 0) return
-      startImageScan(requestSerial, imageDirs)
+      if (!favLoaded && imageArray.length > 0) return
+      x00ShowWallpapers()
       return
     }
+    favLoaded = favView
 
     root.loadedImageRows = rows
     var nextIndex = root.indexForSelectedImage(newImages)
@@ -278,8 +350,10 @@ Item {
     root.neighborImagesEnabled = false
     root.imageArray = newImages
     root.imagesLoaded = true
+    if (root.backgroundMode && !root.initialBackgroundSelection)
+      root.initialBackgroundSelection = root.currentPath()
     Qt.callLater(root.enableNeighborsWhenReady)
-    root.refreshFavs()
+    root.refreshFavs() // x00
 
     if (reveal !== false) {
       root.opened = true
@@ -298,9 +372,14 @@ Item {
     requestSerial += 1
     themeMode = false
     themeOpenPending = false
+    backgroundMode = false
+    backgroundOpenPending = false
+    // x00: every open starts on the wallpapers; hearts are re-read once the
+    // caller has set backgroundMode (openBackgroundRows does it after this).
     favView = false
+    favLoaded = false
     favEmptyHint = false
-    favPaths = ({})
+    Qt.callLater(root.refreshFavs)
 
     imageDirs = nextImageDirs
     imageRows = nextImageRows
@@ -312,6 +391,7 @@ Item {
     filterable = nextFilterable === true || nextFilterable === "true"
     filterText = ""
     layoutSettled = false
+    disarmPointer()
 
     if (imageRows && imageRows === loadedImageRows && imageArray.length > 0) {
       root.select(root.selectedImageIndex(), true)
@@ -342,12 +422,13 @@ Item {
     startImageScan(requestSerial, imageDirs)
   }
 
+  // x00: favourites.
   function isFav(path) {
     return !!path && favPaths[path] === true
   }
 
   function refreshFavs() {
-    if (!backgroundMode || imageArray.length === 0) { favPaths = ({}); return }
+    if (!x00Backgrounds || imageArray.length === 0) { favPaths = ({}); return }
     if (favStatusProc.running) { favStatusProc.queued = true; return }
     var cmd = [favScript, "status"]
     for (var i = 0; i < imageArray.length; i++) cmd.push(imageArray[i].filePath)
@@ -356,17 +437,30 @@ Item {
   }
 
   function toggleFav(path) {
-    if (!backgroundMode || !path || favToggleProc.running) return
+    if (!x00Backgrounds || !path || favToggleProc.running) return
     favToggleProc.path = path
     favToggleProc.command = [favScript, "toggle", path]
     favToggleProc.running = true
   }
 
   function setFavView(on) {
-    if (!backgroundMode || on === favView) return
+    if (!x00Backgrounds || on === favView) return
+    disarmPointer()
     favView = on
     favEmptyHint = false
-    startImageScan(requestSerial, on ? favDir : imageDirs)
+    if (on) startImageScan(requestSerial, favDir)
+    else x00ShowWallpapers()
+  }
+
+  // Back from Favorites: the cached background rows (4.6), else a rescan.
+  function x00ShowWallpapers() {
+    if (backgroundMode && backgroundRows) {
+      selectedImage = currentBackgroundPath || selectedImage
+      imageRows = backgroundRows
+      loadRows(backgroundRows, false)
+    } else {
+      startImageScan(requestSerial, imageDirs)
+    }
   }
 
   Timer {
@@ -408,6 +502,7 @@ Item {
   }
 
   property var imageArray: []
+  onImageArrayChanged: disarmPointer()
   readonly property var matchingImageIndices: ImagePickerModel.matchingIndices(imageArray, filterText)
   onMatchingImageIndicesChanged: updateVisibleItems()
   onSelectedIndexChanged: {
@@ -435,7 +530,8 @@ Item {
   }
 
   function updateVisibleItems() {
-    ImagePickerModel.syncWindow(visibleImages, ImagePickerModel.visibleWindow(matchingImageIndices, selectedIndex, previewRadius))
+    var window = previewHold.held ? ImagePickerModel.visibleWindow(matchingImageIndices, selectedIndex, previewRadius) : []
+    ImagePickerModel.syncWindow(visibleImages, window)
   }
 
   function enableNeighborsWhenReady() {
@@ -461,7 +557,8 @@ Item {
     if (themeRows) {
       openThemeRows()
     } else {
-      // First open before the startup refresh has landed.
+      // First open before theme rows have been loaded.
+      closeSelector("")
       themeOpenPending = true
     }
     refreshThemeRows()
@@ -472,6 +569,61 @@ Item {
   function openThemeRows() {
     openSelector("", themeRows, currentThemePreview(), "", "", true, true)
     themeMode = true
+  }
+
+  function openBackgrounds() {
+    if (backgroundRows) {
+      openBackgroundRows()
+    } else {
+      closeSelector("")
+      backgroundOpenPending = true
+    }
+    refreshCurrentBackground()
+    refreshBackgroundRows()
+  }
+
+  function openBackgroundRows() {
+    openSelector("", backgroundRows, currentBackgroundPath, "", "", false, false)
+    backgroundMode = true
+    // x00: the cached-rows open reveals without loadRows; read the hearts.
+    refreshFavs()
+    initialBackgroundSelection = currentPath()
+  }
+
+  function refreshBackgroundRows() {
+    if (backgroundRowsProc.running) { backgroundRowsProc.queued = true; return }
+    backgroundRowsProc.activeGeneration = root.backgroundRowsGeneration
+    backgroundRowsProc.running = true
+  }
+
+  function refreshCurrentBackground() {
+    if (currentBackgroundProc.running) { currentBackgroundProc.queued = true; return }
+    currentBackgroundProc.activeGeneration = root.backgroundRowsGeneration
+    currentBackgroundProc.running = true
+  }
+
+  function updateBackgroundRows(rows) {
+    var changed = rows !== backgroundRows
+    backgroundRows = rows
+
+    if (backgroundOpenPending) {
+      backgroundOpenPending = false
+      if (rows) {
+        openBackgroundRows()
+      } else {
+        Util.execDetached("omarchy-notification-send \"$(omarchy-i18n theme.noBackground)\" -t 2000")
+      }
+    } else if (changed && backgroundMode && opened && !favView) { // x00: keep the Favorites view
+      if (rows) {
+        selectedImage = (initialBackgroundSelection ? currentPath() : "") || currentBackgroundPath
+        imageRows = rows
+        loadRows(rows, false)
+      } else {
+        backgroundMode = false
+        root.opened = false
+        Util.execDetached("omarchy-notification-send \"$(omarchy-i18n theme.noBackground)\" -t 2000")
+      }
+    }
   }
 
   // A refresh asked mid-refresh (a deletion finishing behind the open-time
@@ -546,7 +698,68 @@ Item {
     id: themeNameFile
     path: root.stateHome + "/omarchy/current/theme.name"
     watchChanges: true
-    onFileChanged: reload()
+    onFileChanged: {
+      reload()
+      root.backgroundRowsGeneration += 1
+      root.backgroundRows = ""
+      root.currentBackgroundPath = ""
+      root.initialBackgroundSelection = ""
+      if (root.backgroundOpenPending || (root.opened && root.backgroundMode)) {
+        root.refreshBackgroundRows()
+        root.refreshCurrentBackground()
+      }
+    }
+  }
+
+  Process {
+    id: backgroundRowsProc
+    property bool queued: false
+    property int activeGeneration: 0
+    command: [root.omarchyPath + "/bin/omarchy-theme-bg-switcher", "--print-rows"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        if (backgroundRowsProc.activeGeneration !== root.backgroundRowsGeneration) return
+        root.updateBackgroundRows(String(text || "").trim())
+      }
+    }
+    onExited: {
+      if (queued) {
+        queued = false
+        activeGeneration = root.backgroundRowsGeneration
+        running = true
+      }
+    }
+  }
+
+  Process {
+    id: currentBackgroundProc
+    property bool queued: false
+    property int activeGeneration: 0
+    command: ["readlink", "-f", root.stateHome + "/omarchy/current/background"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        if (currentBackgroundProc.activeGeneration !== root.backgroundRowsGeneration) return
+        var resolved = String(text || "").trim()
+        if (!resolved) return
+        root.currentBackgroundPath = resolved
+        // If an external command (e.g. omarchy-theme-bg-next) changed the
+        // wallpaper before this open, move the highlight to the current one as
+        // long as the user hasn't navigated away from the initial selection.
+        if (root.opened && root.backgroundMode && resolved !== root.selectedImage && root.currentPath() === root.initialBackgroundSelection) {
+          root.selectedImage = resolved
+          root.select(root.selectedImageIndex(), true)
+          root.initialBackgroundSelection = root.currentPath()
+        }
+      }
+    }
+    onExited: {
+      if (queued) {
+        queued = false
+        activeGeneration = root.backgroundRowsGeneration
+        running = true
+      }
+    }
   }
 
   Process {
@@ -600,12 +813,6 @@ Item {
       root.refreshExtraThemes()
       root.refreshThemeRows()
     }
-  }
-
-  Component.onCompleted: {
-    refreshThemeRows()
-    refreshExtraThemes()
-    refreshStockThemes()
   }
 
   function startImageScan(serial, dirs) {
@@ -666,6 +873,10 @@ Item {
       openThemes()
       return
     }
+    if (args.source === "backgrounds") {
+      openBackgrounds()
+      return
+    }
     var dirs = String(args.imageDirs || imageDirs)
     var rows = String(args.imageRows || "")
     var sel = String(args.selectedImage || selectedImage)
@@ -687,7 +898,6 @@ Item {
     // leaving the picker invisible behind its own open overlay.
     if (opened || requestActive) return
 
-    previewHold.warm()
     requestSerial += 1
     imageRows = nextImageRows
     selectedImage = nextSelectedImage
@@ -695,12 +905,15 @@ Item {
     filterable = nextFilterable === true || nextFilterable === "true"
     filterText = ""
     layoutSettled = false
+    disarmPointer()
 
     if (imageRows && imageRows === loadedImageRows && imageArray.length > 0) {
       selectedIndex = selectedImageIndex()
       imagesLoaded = true
+      previewHold.warm()
     } else if (imageRows) {
       loadRows(imageRows, false)
+      previewHold.warm()
     }
   }
 
@@ -800,20 +1013,21 @@ Item {
             } else if (event.key === Qt.Key_Delete && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
               root.requestDeleteSelectedTheme()
               event.accepted = true
-            } else if (root.backgroundMode && !root.filterable && event.key === Qt.Key_H && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+            } else if (root.x00Backgrounds && !root.filterable && event.key === Qt.Key_H && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+              // x00: H hearts the selected wallpaper, F switches Wallpapers/Favorites.
               root.toggleFav(root.currentPath())
               event.accepted = true
-            } else if (root.backgroundMode && !root.filterable && event.key === Qt.Key_F && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+            } else if (root.x00Backgrounds && !root.filterable && event.key === Qt.Key_F && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
               root.setFavView(!root.favView)
               event.accepted = true
             } else if (root.filterable && Util.editsFilter(event, root.filterText)) {
               root.updateFilter(Util.editedFilter(event, root.filterText))
               event.accepted = true
             } else if (Util.readingKey(event) === Qt.Key_Left || (event.key === Qt.Key_Tab && event.modifiers & Qt.ShiftModifier) || event.key === Qt.Key_Backtab) {
-              root.selectAdjacent(-1)
+              root.selectFromKeyboard(-1)
               event.accepted = true
             } else if (Util.readingKey(event) === Qt.Key_Right || event.key === Qt.Key_Tab) {
-              root.selectAdjacent(1)
+              root.selectFromKeyboard(1)
               event.accepted = true
             } else if (root.filterable && event.text && event.text.length === 1 && event.text.charCodeAt(0) >= 32 && event.text.charCodeAt(0) !== 127 && (event.modifiers === Qt.NoModifier || event.modifiers === Qt.ShiftModifier)) {
               root.updateFilter(root.filterText + event.text)
@@ -863,7 +1077,7 @@ Item {
                 id: maskShape
                 anchors.fill: parent
                 visible: false
-                layer.enabled: true
+                layer.enabled: root.opened
 
                 Shape {
                   anchors.fill: parent
@@ -883,7 +1097,7 @@ Item {
 
               Item {
                 anchors.fill: parent
-                layer.enabled: true
+                layer.enabled: maskShape.layer.enabled
                 layer.smooth: true
                 layer.effect: MultiEffect {
                   maskEnabled: true
@@ -948,17 +1162,32 @@ Item {
               Item {
                 id: heart
                 readonly property bool fav: root.isFav(item.filePath)
-                visible: root.backgroundMode && (item.selected || fav)
+                readonly property bool hovered: heartHover.hovered
+                visible: root.x00Backgrounds && (item.selected || fav)
                 width: item.selected ? 40 : 24
                 height: width
                 x: item.selected ? item.topRight - width - 14 : (item.width - width) / 2
                 y: item.selected ? 12 : item.height - height - 14
                 z: 5
 
+                // The scrub band above the carousel takes clicks once the
+                // pointer moves; it asks this heart before applying.
+                Component.onCompleted: if (item.selected) root.x00SelectedHeart = heart
+                Component.onDestruction: if (root.x00SelectedHeart === heart) root.x00SelectedHeart = null
+                Connections {
+                  target: item
+                  function onSelectedChanged() {
+                    if (item.selected) root.x00SelectedHeart = heart
+                    else if (root.x00SelectedHeart === heart) root.x00SelectedHeart = null
+                  }
+                }
+
+                HoverHandler { id: heartHover; enabled: item.selected }
+
                 Rectangle {
                   anchors.fill: parent
                   radius: width / 2
-                  color: Util.alpha(root.dimColor, heartArea.containsMouse ? 0.78 : 0.55)
+                  color: Util.alpha(root.dimColor, heart.hovered ? 0.78 : 0.55)
                 }
 
                 Shape {
@@ -978,10 +1207,8 @@ Item {
                 }
 
                 MouseArea {
-                  id: heartArea
                   anchors.fill: parent
                   enabled: root.layoutSettled && item.selected
-                  hoverEnabled: true
                   cursorShape: Qt.PointingHandCursor
                   onClicked: root.toggleFav(item.filePath)
                 }
@@ -992,7 +1219,7 @@ Item {
 
         // x00: Wallpapers | Favorites, with the keys.
         Column {
-          visible: root.backgroundMode
+          visible: root.x00Backgrounds
           anchors.top: carousel.bottom
           anchors.topMargin: Style.space(18)
           anchors.horizontalCenter: carousel.horizontalCenter
@@ -1082,6 +1309,31 @@ Item {
           horizontalAlignment: Text.AlignHCenter
           elide: Text.ElideRight
         }
+    }
+
+    Item {
+      id: scrubBand
+      anchors.left: parent.left
+      anchors.right: parent.right
+      y: card.y + carousel.y
+      height: carousel.height
+
+      MouseArea {
+        anchors.fill: parent
+        enabled: root.scrubAnchor !== null
+        cursorShape: Qt.PointingHandCursor
+        // x00: a click on the selected card's heart toggles it, not applies.
+        onClicked: function(mouse) {
+          if (root.x00OverHeart(Qt.point(mouse.x, mouse.y))) root.toggleFav(root.currentPath())
+          else root.applySelected()
+        }
+      }
+
+      HoverHandler {
+        enabled: root.opened && root.layoutSettled && !root.deleteConfirmOpen && root.imageArray.length > 0
+        onPointChanged: if (hovered) root.handlePointerMove(point.position)
+        onHoveredChanged: if (!hovered) root.scrubAnchor = null
+      }
     }
 
     // Unlike the picker itself, the confirmation keeps the faded backdrop:

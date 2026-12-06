@@ -7,12 +7,10 @@ config/hypr/input.lua                         .config/hypr/input.lua
 config/hypr/bindings.lua                      .config/hypr/bindings.lua
 config/hypr/autostart.lua                     .config/hypr/autostart.lua
 config/hypr/looknfeel.lua                     .config/hypr/looknfeel.lua
-config/hypr/monitors.lua                      .config/hypr/monitors.lua
 config/hypr/hyprsunset.conf                   .config/hypr/hyprsunset.conf
 config/hypr/xdph.conf                         .config/hypr/xdph.conf
 
 config/omarchy/shell.json                     .config/omarchy/shell.json
-config/omarchy/shell.toml                     .config/omarchy/shell.toml
 config/omarchy/extensions/omarchy-menu.jsonc  .config/omarchy/extensions/omarchy-menu.jsonc
 config/omarchy/branding/about.txt             .config/omarchy/branding/about.txt
 config/omarchy/branding/screensaver.txt       .config/omarchy/branding/screensaver.txt
@@ -37,14 +35,10 @@ bin/x00-update-all                            .local/bin/x00-update-all
 bin/x00-update-prompt                         .local/bin/x00-update-prompt
 bin/x00-cleanup-caches                        .local/bin/x00-cleanup-caches
 bin/x00-wall                                  .local/bin/x00-wall
-bin/x00-sync-boot-theme                       .local/bin/x00-sync-boot-theme
-config/omarchy/hooks/theme-set.d/x00-sync-boot-theme   .config/omarchy/hooks/theme-set.d/x00-sync-boot-theme
-config/omarchy/hooks/post-update.d/x00-sync-boot-theme .config/omarchy/hooks/post-update.d/x00-sync-boot-theme
 bin/x00-battery-log                           .local/bin/x00-battery-log
 bin/x00-battery-stats                         .local/bin/x00-battery-stats
 config/systemd/user/x00-battery-log.service   .config/systemd/user/x00-battery-log.service
 config/systemd/user/x00-battery-log.timer     .config/systemd/user/x00-battery-log.timer
-bin/x00-power-action                          .local/bin/x00-power-action
 bin/x00-bar-tint                              .local/bin/x00-bar-tint
 config/systemd/user/x00-bar-tint.service     .config/systemd/user/x00-bar-tint.service
 config/systemd/user/x00-bar-tint.path        .config/systemd/user/x00-bar-tint.path

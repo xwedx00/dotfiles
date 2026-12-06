@@ -1,16 +1,6 @@
 -- Keep only your personal input overrides here. Uncommented settings below
 -- replace Omarchy's defaults.
 
--- Invert scroll direction (natural scrolling) for mouse wheel and touchpad.
-hl.config({
-  input = {
-    natural_scroll = true,
-    touchpad = {
-      natural_scroll = true,
-    },
-  },
-})
-
 -- Keyboard layout and options.
 -- See https://wiki.hypr.land/Configuring/Basics/Variables/#input
 -- hl.config({
@@ -66,3 +56,13 @@ hl.config({
 -- Enable touchpad gestures for moving focus (helpful on scrolling layout).
 -- hl.gesture({ fingers = 3, direction = "left", action = function() hl.dispatch(hl.dsp.focus({ direction = "l" })) end })
 -- hl.gesture({ fingers = 3, direction = "right", action = function() hl.dispatch(hl.dsp.focus({ direction = "r" })) end })
+
+-- x00: natural scrolling for mouse wheel and touchpad.
+hl.config({
+  input = {
+    natural_scroll = true,
+    touchpad = {
+      natural_scroll = true,
+    },
+  },
+})

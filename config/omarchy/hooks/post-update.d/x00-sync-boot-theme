@@ -1,3 +1,0 @@
-#!/bin/bash
-# x00: apply a pending boot splash/login theme change (runs inside the update's sudo session).
-exec "$HOME/.local/bin/x00-sync-boot-theme"

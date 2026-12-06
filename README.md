@@ -6,8 +6,8 @@
 
 **Omarchy · Hyprland · Quickshell · Aether**
 
-![Omarchy](https://img.shields.io/badge/Omarchy-4.5-1a1a1a?style=flat-square)
-![Hyprland](https://img.shields.io/badge/Hyprland-0.56%20(Lua)-1a1a1a?style=flat-square&logo=hyprland)
+![Omarchy](https://img.shields.io/badge/Omarchy-4.6-1a1a1a?style=flat-square)
+![Hyprland](https://img.shields.io/badge/Hyprland-0.57%20(Lua)-1a1a1a?style=flat-square&logo=hyprland)
 ![Arch](https://img.shields.io/badge/Arch-Linux-1a1a1a?style=flat-square&logo=archlinux)
 ![License](https://img.shields.io/badge/license-MIT-1a1a1a?style=flat-square)
 
@@ -35,16 +35,16 @@
     <td><img src="assets/screenshots/vantablack/update-prompt.png" alt="update prompt"></td>
   </tr>
   <tr>
-    <td align="center"><sub>battery panel: 24 h + session graphs, Smooth mode, timers</sub></td>
+    <td align="center"><sub>battery panel: 24 h + session graphs, power profile</sub></td>
     <td align="center"><sub>the one-prompt updater at login</sub></td>
   </tr>
   <tr>
     <td><img src="assets/screenshots/vantablack/desktop.png" alt="terminals"></td>
-    <td><img src="assets/screenshots/boot-splash.png" alt="boot splash"></td>
+    <td><img src="assets/screenshots/vantablack/battery-settings.png" alt="battery panel settings"></td>
   </tr>
   <tr>
     <td align="center"><sub>fastfetch · the shortcut config</sub></td>
-    <td align="center"><sub>boot splash &amp; login follow the theme</sub></td>
+    <td align="center"><sub>dropdowns and sliders below the power profile</sub></td>
   </tr>
 </table>
 
@@ -54,16 +54,16 @@
 
 |                 |                                                                    |
 | --------------- | ------------------------------------------------------------------ |
-| **Base**        | [Omarchy](https://omarchy.org) 4.5 on Arch Linux                   |
-| **WM**          | Hyprland 0.56, Lua config                                          |
+| **Base**        | [Omarchy](https://omarchy.org) 4.6 on Arch Linux                   |
+| **WM**          | Hyprland 0.57, Lua config                                          |
 | **Bar / shell** | Omarchy shell (Quickshell) + five custom plugins                   |
 | **Theme**       | Generated from the wallpaper by [Aether](https://github.com/omacom/aether) |
 | **Wallpapers**  | [wallhaven](https://wallhaven.cc), one keypress away               |
 | **Terminal**    | foot                                                               |
-| **Browser**     | Zen                                                                |
+| **Browser**     | Chromium (ships with Omarchy)                                      |
 | **Editor**      | VS Code                                                            |
 | **Music**       | Spotify, native Wayland, controlled from the bar                   |
-| **Boot**        | Plymouth + SDDM with the x00 mark                                  |
+| **Boot**        | Limine menu named x00 + Plymouth/SDDM, all in the theme's colours  |
 
 <br>
 
@@ -71,9 +71,9 @@
 
 **Spotify in the bar.** Album art and the song name, fixed width so nothing shifts when the track changes. `F17` opens a keyboard panel: `←/→` track, `↑` repeat, `↓` shuffle, `Space` play/pause. Press `F17` twice to bring up the app; if Spotify isn't running it starts quietly on workspace 5 (or the next empty one).
 
-**A battery panel that does more.** Two graphs: your charge over the last 24 hours, and the current (or last) unplugged session. Alongside them: level then → now, screen-on vs screen-off time, time asleep or powered off, drain per awake hour, average/peak/live watts, voltage and battery health. Built from UPower's history, the journal and a ~35 ms once-a-minute logger, and drawn only while the panel is open. Plus the screensaver toggle and delay, Stay awake, screen-off and sleep timers, and **Smooth mode**: performance profile on battery and no glass blur, for butter-smooth scrolling on an Intel UHD iGPU. Timers never change with the power profile.
+**A battery panel that does more.** Two graphs: your charge over the last 24 hours, and the current (or last) unplugged session. Alongside them: level then → now, screen-on vs screen-off time, time asleep or powered off, drain per awake hour, average/peak/live watts, voltage and battery health. Built from UPower's history, the journal and a ~35 ms once-a-minute logger, and drawn only while the panel is open. Below the power profile, three dropdowns keep the rest out of the way, each showing its current state when closed: **Screensaver** (on/off and a slider for when it starts), **Screen & sleep** (Stay awake, plus sliders for screen-off and sleep), and **Performance** (**Smooth mode**: performance profile on battery and no glass blur, for butter-smooth scrolling on an Intel UHD iGPU). The card scrolls when it's taller than the screen. Timers never change with the power profile.
 
-**Wallpaper → whole theme.** `Super+Shift+W` pulls a random wallpaper from wallhaven's **top list of the past month** and Aether turns it into a full Omarchy theme: terminal, bar, Hyprland borders, btop, VS Code, Discord (Vencord) and more. OKLab median-cut extraction in `normal` mode, with a readability pass. SFW draws only SFW wallpapers from the General and Anime categories; `Super+Shift+Alt+W` is the NSFW variant: sketchy and NSFW wallpapers from all three categories. It never repeats: every wallpaper it has shown is remembered and skipped from then on. If a pick fails (network, or an image too big for Aether), it quietly tries once more before telling you. The modern replacement for the old pywal script.
+**Wallpaper → whole theme.** `Super+Shift+W` pulls a random wallpaper from wallhaven's **top list of the past month** and Aether turns it into a full Omarchy theme: terminal, bar, Hyprland borders, btop, VS Code, Discord (Vencord) and more. OKLab median-cut extraction in `normal` mode, with a readability pass. SFW draws only SFW wallpapers from the General and Anime categories; `Super+Shift+Alt+W` is the NSFW variant: sketchy and NSFW wallpapers from all three categories. It never repeats: every wallpaper it has shown is remembered and skipped from then on. If a pick fails (network, or an image too big for Aether), it quietly tries once more before telling you.
 
 **One-prompt maintenance.** After login, once the network is up, a single floating window asks whether to update. Yes runs pacman `-Syu`, AUR, Omarchy migrations, mise tools and firmware, then cleans orphans, the package cache, AUR build dirs, old tool versions and old logs. Unused caches are also trimmed a few minutes after every login.
 
@@ -81,9 +81,9 @@
 
 **Favourites, one heart away.** The same picker has a heart on every wallpaper: click it (or press `H`) and the wallpaper is kept for good in `~/Pictures/Wallhaven/Favorites`. The **Favorites** button (or `F`) shows only those; pick one and its theme comes back too. Hearts match by content and wallhaven id, so a wallpaper is hearted wherever it shows up. Downloads themselves land in `~/Pictures/Wallhaven` (newest 40 kept).
 
-**A bar you can always read.** Whenever the wallpaper or theme changes, the strip behind the bar is measured (never shown): if it's too close in brightness to the bar's text (a light sky behind light text, say), the bar gets a 50% tint of the theme background; on a dark top it stays see-through.
+**A bar you can always read.** Whenever the wallpaper or theme changes, the strip behind the bar is measured (never shown): if it's too close in brightness to the bar's text (a light sky behind light text, say), or any eighth of it has a harsh bright patch, the bar gets a 50% tint of the theme background; on a dark top it stays see-through.
 
-**x00 everywhere.** Boot splash, login screen, About (fastfetch), screensaver and the bar's menu button. Generated from one script, so it stays consistent, and recoloured with every theme.
+**x00 everywhere.** About (fastfetch), screensaver and the bar's menu button. Generated from one script, so it stays consistent, and recoloured with every theme.
 
 **Lean.** No always-on animations: the shell idles at ~0% CPU. Preinstalled apps, web apps and their shortcuts removed.
 
@@ -91,7 +91,7 @@
 
 ## ✦ One keypress, whole theme
 
-`Super+Shift+W` → a random pick from wallhaven's 1-month top list → Aether extracts a palette → the whole desktop recolours: bar, borders, terminal, the x00 mark, panels, VS Code. The boot splash and login screen follow on your next update.
+`Super+Shift+W` → a random pick from wallhaven's 1-month top list → Aether extracts a palette → the whole desktop recolours: bar, borders, terminal, the x00 mark, panels, VS Code. Omarchy recolours the boot splash and login screen to match.
 
 <table>
   <tr>
@@ -108,7 +108,7 @@
 
 <sub>Wallpapers from wallhaven: <code>lmymd2</code>, <code>x15xdo</code>, <code>gj2mxd</code>. The NSFW key works the same way; no examples here, for obvious reasons.</sub>
 
-Any theme you make or pick (Aether, `omarchy theme set`, the theme menu) reaches everything: Omarchy recolours its apps, the x00 plugins read the live theme colours, fastfetch colours the x00 mark from the terminal palette, and the boot splash and login screen catch up automatically: straight away when sudo is passwordless, otherwise at your next update or, at the latest, when you Shutdown/Restart (one password prompt, only if they're out of date).
+Any theme you make or pick (Aether, `omarchy theme set`, the theme menu) reaches everything: Omarchy recolours its apps, the x00 plugins read the live theme colours, fastfetch colours the x00 mark from the terminal palette, and Omarchy itself recolours the boot splash, login screen and shutdown icon on every theme change, no password needed. The Limine boot menu (named x00) takes the theme's colours at every shutdown and reboot.
 
 <br>
 
@@ -118,8 +118,8 @@ Only the changes from stock Omarchy. `Super+K` shows the full list.
 
 | Keys | Action |
 | --- | --- |
-| `Super + E` | Files |
-| `Super + W` | Zen (focus or launch) |
+| `Super + E` | Files (Folio) |
+| `Super + W` | Chromium (focus or launch) |
 | `Super + C` | Claude (focus or launch) |
 | `Super + L` | Lock |
 | `Super + Tab` | Last window |
@@ -131,13 +131,13 @@ Only the changes from stock Omarchy. `Super+K` shows the full list.
 | `F17` | Spotify panel (twice: the app) |
 | Touchpad | Natural scrolling |
 
-Removed: shortcuts for uninstalled apps (Omacalc, Signal, Obsidian, Omawrite, 1Password, tmux, herdr) and every Chromium web app.
+Off: shortcuts for the preinstalled apps that aren't installed (Omacalc, Signal, Obsidian, Omawrite, 1Password, tmux, herdr) and the preinstalled web apps.
 
 <br>
 
 ## ✦ Install
 
-Needs a working **Omarchy 4.5+** install.
+Needs a working **Omarchy 4.6+** install.
 
 ```bash
 git clone https://github.com/xwedx00/dotfiles ~/dotfiles
@@ -146,7 +146,7 @@ cd ~/dotfiles
 ./install.sh
 ```
 
-The installer copies every file in [`MANIFEST`](MANIFEST) into place and backs up anything it replaces. It installs Aether, enables the plugins and the cleanup timer, and offers the wallhaven key and the x00 boot splash. Log out and back in once afterwards.
+The installer copies every file in [`MANIFEST`](MANIFEST) into place and backs up anything it replaces. It installs Aether and Spotify, enables the plugins and the timers, and offers the wallhaven key. Log out and back in once afterwards.
 
 Some bits are tuned to this laptop (HP EliteBook 830 G7): the `F17` key, display scale 1.25, and Smooth mode's Intel-specific notes. Adjust `config/hypr/` to taste.
 
@@ -161,12 +161,13 @@ dotfiles/
 ├── capture.sh            copy the live system back in (scrubs personal data)
 ├── AGENTS.md             guide for AI agents working on this setup
 ├── bin/                  x00-* helper scripts (→ ~/.local/bin)
+├── system/               root pieces: Limine menu name + colours at shutdown
 ├── config/
 │   ├── hypr/             Hyprland overrides (Lua)
 │   ├── omarchy/          shell.json, menu tweaks, branding, plugins/
 │   │   └── plugins/      x00-spotify · x00.power · x00.tray · x00-menu-button · x00.image-picker
 │   ├── x00/              logo generator, idle timers
-│   ├── systemd/user/     cache cleanup timer
+│   ├── systemd/user/     cache cleanup, battery log and bar tint units
 │   ├── mise/             gh pinned
 │   └── spotify-flags.conf
 ├── assets/               screenshots, banner

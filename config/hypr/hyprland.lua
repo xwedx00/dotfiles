@@ -28,19 +28,18 @@ require("default.hypr.toggles")
 -- Add any other personal Hyprland configuration below.
 -- o.window("qemu", { workspace = "5" })
 
--- Zen always opens on workspace 2, like the old bspwm rule for Firefox.
-o.window("^(zen)$", { workspace = "2" })
+-- x00: Chromium always opens on workspace 2.
+o.window("^(chromium)$", { workspace = "2" })
 
--- Smoother frames on this laptop's Intel UHD (Comet Lake GT2) iGPU: Hyprland's
--- render scheduling "should improve FPS on underpowered devices".
+-- x00: smoother frames on this laptop's Intel UHD (Comet Lake GT2) iGPU.
 hl.config({
   render = {
     new_render_scheduling = true,
   },
 })
 
--- Smooth mode (x00-smooth-mode, battery panel): while it is on, drop the glass
--- blur. Placed after the toggles above so it wins over Glassy windows.
+-- x00: Smooth mode (x00-smooth-mode, battery panel): while it is on, drop the
+-- glass blur. Placed after the toggles above so it wins over Glassy windows.
 do
   local state = (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/x00/smooth-mode"
   local f = io.open(state, "r")

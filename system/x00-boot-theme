@@ -1,0 +1,145 @@
+#!/bin/bash
+# x00 boot loader look: name the Limine menu "x00" and colour it from the
+# active Omarchy theme. Runs as root.
+#
+#   x00-boot-theme [--dry-run] [<user>]
+#
+# Run at every shutdown and reboot by x00-boot-theme.service, so the boot
+# menu always matches the last theme. Omarchy 4.6 already recolours the boot
+# splash and login screen itself; this covers the Limine menu before them.
+#
+# What it changes in /boot/limine.conf, and only when something differs:
+#   interface_branding        "x00 Bootloader"
+#   the OS entry "/+Omarchy"  renamed "/+x00" (TARGET_OS_NAME="x00" is set in
+#                             /etc/default/limine so Limine's tools keep
+#                             finding it and don't add a second entry)
+#   colours                   branding/help = accent, background, foreground,
+#                             the 16-colour terminal palette
+# Then it re-enrolls the config's checksum (limine-enroll-config), which the
+# Limine binary checks at boot when verification is on. A backup of the last
+# version is kept as /boot/limine.conf.x00-bak.
+set -euo pipefail
+
+dry=0
+[[ ${1:-} == --dry-run ]] && { dry=1; shift; }
+user=${1:-x00}
+home=$(getent passwd "$user" | cut -d: -f6)
+colors="$home/.local/state/omarchy/current/theme/colors.toml"
+conf=/boot/limine.conf
+defaults=/etc/default/limine
+name=x00
+
+(( EUID == 0 )) || { echo "x00-boot-theme: run as root" >&2; exit 1; }
+[[ -f $conf ]] || { echo "x00-boot-theme: no $conf" >&2; exit 0; }
+[[ -f $colors ]] || { echo "x00-boot-theme: no theme colours at $colors" >&2; exit 0; }
+
+exec python3 -I - "$conf" "$colors" "$defaults" "$name" "$dry" <<'EOF'
+import os, re, shutil, subprocess, sys, tempfile
+
+conf, colors, defaults, name, dry = sys.argv[1:6]
+dry = dry == "1"
+
+pal = {}
+for line in open(colors):
+    m = re.match(r'\s*([a-z_]+)\s*=\s*"#?([0-9A-Fa-f]{6})"', line)
+    if m:
+        pal[m.group(1)] = m.group(2).lower()
+
+def c(*keys, default="000000"):
+    for k in keys:
+        if k in pal:
+            return pal[k]
+    return default
+
+bg = c("background")
+fg = c("foreground", default="ffffff")
+accent = c("accent", "blue", default=fg)
+normal = [c("dark_background", "black", default=bg), c("red"), c("green"), c("yellow"),
+          c("blue"), c("magenta"), c("cyan"), c("dark_foreground", "white", default=fg)]
+bright = [c("lighter_background", "bright_black", default=bg), c("bright_red", "red"),
+          c("bright_green", "green"), c("bright_yellow", "yellow"), c("bright_blue", "blue"),
+          c("bright_magenta", "magenta"), c("bright_cyan", "cyan"),
+          c("bright_foreground", "bright_white", default=fg)]
+
+want = {
+    "interface_branding": f"{name} Bootloader",
+    "interface_branding_color": accent,
+    "interface_help_color": accent,
+    "interface_help_color_bright": accent,
+    "term_background": bg,
+    "backdrop": bg,
+    "term_foreground": fg,
+    "term_foreground_bright": fg,
+    "term_background_bright": c("lighter_background", "selection", default=bg),
+    "term_palette": ";".join(normal),
+    "term_palette_bright": ";".join(bright),
+}
+
+old = open(conf).read()
+lines = old.splitlines()
+seen = set()
+out = []
+for line in lines:
+    m = re.match(r"^([a-z_]+):\s*(.*)$", line)
+    if m and m.group(1) in want:
+        out.append(f"{m.group(1)}: {want[m.group(1)]}")
+        seen.add(m.group(1))
+        continue
+    # The OS entry Limine made from os-release ("/+Omarchy" or "/Omarchy").
+    m = re.match(r"^(/\+?)\s*Omarchy\s*$", line)
+    if m:
+        out.append(f"{m.group(1)}{name}")
+        continue
+    # ...and its description, shown under the entry in the menu.
+    m = re.match(r"^(\s*comment:\s*)Omarchy\s*$", line)
+    if m:
+        out.append(f"{m.group(1)}{name}")
+        continue
+    out.append(line)
+
+# Global options must come before the first entry.
+missing = [f"{k}: {v}" for k, v in want.items() if k not in seen]
+if missing:
+    first = next((i for i, l in enumerate(out) if l.startswith("/")), len(out))
+    out[first:first] = missing
+
+new = "\n".join(out) + ("\n" if old.endswith("\n") else "")
+
+# Keep Limine's own tools pointed at the renamed entry.
+dtext = open(defaults).read() if os.path.exists(defaults) else ""
+dnew = re.sub(r'^\s*#?\s*TARGET_OS_NAME=.*$', f'TARGET_OS_NAME="{name}"', dtext, flags=re.M)
+if f'TARGET_OS_NAME="{name}"' not in dnew:
+    dnew = dnew.rstrip("\n") + f'\nTARGET_OS_NAME="{name}"\n'
+
+if dry:
+    import difflib
+    sys.stdout.writelines(difflib.unified_diff(old.splitlines(True), new.splitlines(True), conf, conf + " (new)"))
+    if dnew != dtext:
+        sys.stdout.writelines(difflib.unified_diff(dtext.splitlines(True), dnew.splitlines(True), defaults, defaults + " (new)"))
+    sys.exit(0)
+
+if dnew != dtext:
+    open(defaults, "w").write(dnew)
+
+if new == old:
+    print("x00-boot-theme: boot menu already matches the theme")
+    sys.exit(0)
+
+shutil.copy2(conf, conf + ".x00-bak")
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(conf))
+with os.fdopen(fd, "w") as f:
+    f.write(new)
+os.chmod(tmp, os.stat(conf).st_mode & 0o7777)
+os.replace(tmp, conf)
+os.sync()
+
+r = subprocess.run(["limine-enroll-config"], capture_output=True, text=True)
+if r.returncode != 0:
+    # Never leave a config the boot loader would refuse: put the old one back.
+    shutil.copy2(conf + ".x00-bak", conf)
+    os.sync()
+    subprocess.run(["limine-enroll-config"], capture_output=True)
+    print("x00-boot-theme: enrolling failed, restored the previous config:\n" + r.stdout + r.stderr, file=sys.stderr)
+    sys.exit(1)
+print("x00-boot-theme: boot menu updated (x00, theme colours)")
+EOF
