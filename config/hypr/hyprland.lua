@@ -28,7 +28,7 @@ require("default.hypr.toggles")
 -- Add any other personal Hyprland configuration below.
 -- o.window("qemu", { workspace = "5" })
 
--- x00: Chromium always opens on workspace 2, like the old bspwm rule for Firefox.
+-- x00: Chromium always opens on workspace 2.
 o.window("^(chromium)$", { workspace = "2" })
 
 -- x00: smoother frames on this laptop's Intel UHD (Comet Lake GT2) iGPU.

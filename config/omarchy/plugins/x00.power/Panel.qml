@@ -379,7 +379,30 @@ Panel {
   property int screensaverDelay: 150
   property int lockDelay: 300
   readonly property string screensaverDelayBin: Quickshell.env("HOME") + "/.local/bin/x00-screensaver-delay"
-  readonly property var screensaverDelays: [60, 150, 300, 600, 900, 1800]
+  // x00: slider stops (x00-screensaver-delay takes 30..3600 s).
+  readonly property var screensaverDelays: [30, 45, 60, 90, 120, 150, 180, 240, 300, 420, 600, 900, 1200, 1800, 2700, 3600]
+  // x00: which dropdowns below the power profile are open (closed by default).
+  property bool openScreensaver: false
+  property bool openIdle: false
+  property bool openPerformance: false
+
+  // Index of the stop closest to a value, for the step sliders.
+  function stepIndex(steps, value) {
+    var best = 0
+    for (var i = 1; i < steps.length; i++)
+      if (Math.abs(steps[i] - value) < Math.abs(steps[best] - value)) best = i
+    return best
+  }
+
+  // "Never", "45s", "2.5m", "1h", "1h 30m".
+  function durationLabel(seconds) {
+    if (seconds === 0) return "Never"
+    if (seconds >= 3600) {
+      var h = Math.floor(seconds / 3600), m = Math.round((seconds % 3600) / 60)
+      return m ? h + "h " + m + "m" : h + "h"
+    }
+    return root.delayLabel(seconds)
+  }
 
   // ---------- x00: screen-off and sleep timers ----------
   // Omarchy only times the screensaver and lock, so these two run here, the
@@ -389,8 +412,8 @@ Panel {
   // profile or Smooth mode. Settings: ~/.config/x00/idle.json via
   // ~/.local/bin/x00-idle-timers (0 = never).
   readonly property string idleTimersBin: Quickshell.env("HOME") + "/.local/bin/x00-idle-timers"
-  readonly property var screenOffDelays: [0, 120, 300, 600, 900, 1800]
-  readonly property var sleepDelays: [0, 600, 900, 1800, 3600, 7200]
+  readonly property var screenOffDelays: [0, 60, 120, 180, 300, 420, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200] // x00: 0 or 60..7200 s
+  readonly property var sleepDelays: [0, 300, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200, 10800, 14400] // x00: 0 or 300..14400 s
   property int screenOffDelay: 600
   property int sleepDelay: 0
   property bool stayAwakeLive: false
@@ -760,11 +783,21 @@ Panel {
       onCloseRequested: root.close()
       onTabRequested: function(direction) { root.switchPanel(direction) }
 
+      // x00: the card scrolls when it is taller than the screen allows.
+      Flickable {
+        id: scroller
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: column.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentHeight > height
+
+        WheelScroll { flickable: scroller }
+
       Column {
         id: column
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
+        width: scroller.width
         spacing: Style.space(14)
 
         // ---------- Hero: battery icon · title/status · percentage ----------
@@ -1372,59 +1405,47 @@ Panel {
           }
         }
 
-        // ---------- x00: screensaver, stay awake, smooth mode ----------
+        // ---------- x00: settings below the power profile ----------
+        // Three dropdowns, closed by default; each header shows its current
+        // state. Sliders snap to sensible stops and apply on release.
         PanelSeparator {
           foreground: root.bar.foreground
         }
 
         Column {
           width: parent.width
-          spacing: Style.space(6)
+          spacing: Style.space(4)
 
-          Toggle {
-            width: parent.width
-            label: "Screensaver"
-            description: root.screensaverOn ? "Starts when the laptop is idle" : "Off: the screensaver never starts"
-            checked: root.screensaverOn
-            foreground: root.bar.foreground
-            fontFamily: root.bar.fontFamily
-            onClicked: root.runToggle(["omarchy-toggle", "screensaver-off", "toggle"])
-          }
+          X00Section {
+            title: "Screensaver"
+            summary: root.screensaverOn ? "On · " + root.durationLabel(root.screensaverDelay) : "Off"
+            expanded: root.openScreensaver
+            onToggled: root.openScreensaver = !root.openScreensaver
 
-          // Screensaver delay: how long the laptop idles before it starts.
-          Column {
-            width: parent.width
-            spacing: Style.space(4)
-            visible: root.screensaverOn
-
-            Row {
-              id: delayRow
+            Toggle {
               width: parent.width
-              spacing: Style.space(4)
-              readonly property real cellWidth: (width - spacing * (root.screensaverDelays.length - 1)) / root.screensaverDelays.length
+              label: "Screensaver"
+              description: root.screensaverOn ? "Starts when the laptop is idle" : "Off: the screensaver never starts"
+              checked: root.screensaverOn
+              foreground: root.bar.foreground
+              fontFamily: root.bar.fontFamily
+              onClicked: root.runToggle(["omarchy-toggle", "screensaver-off", "toggle"])
+            }
 
-              Repeater {
-                model: root.screensaverDelays
-                Button {
-                  required property var modelData
-                  width: delayRow.cellWidth
-                  text: root.delayLabel(modelData)
-                  fontSize: Style.font.bodySmall
-                  foreground: root.bar.foreground
-                  fontFamily: root.bar.fontFamily
-                  bordered: true
-                  active: root.screensaverDelay === modelData
-                  onClicked: root.runToggle([root.screensaverDelayBin, String(modelData)])
-                }
-              }
+            X00StepSlider {
+              visible: root.screensaverOn
+              title: "Starts after"
+              steps: root.screensaverDelays
+              current: root.screensaverDelay
+              onPicked: function(seconds) { root.runToggle([root.screensaverDelayBin, String(seconds)]) }
             }
 
             Text {
               width: parent.width
-              visible: root.screensaverDelay >= root.lockDelay
+              visible: root.screensaverOn && root.screensaverDelay >= root.lockDelay
               wrapMode: Text.WordWrap
               textFormat: Text.PlainText
-              text: "The lock comes first at " + root.delayLabel(root.lockDelay) + ", so the screensaver shows behind the lock screen."
+              text: "The lock comes first at " + root.durationLabel(root.lockDelay) + ", so the screensaver shows behind the lock screen."
               color: root.bar.foreground
               opacity: 0.6
               font.family: root.bar.fontFamily
@@ -1432,73 +1453,207 @@ Panel {
             }
           }
 
-          Toggle {
-            width: parent.width
-            label: "Stay awake"
-            description: root.stayAwake ? "No idle lock, screensaver or sleep" : "Idles, locks and sleeps as usual"
-            checked: root.stayAwake
-            foreground: root.bar.foreground
-            fontFamily: root.bar.fontFamily
-            onClicked: root.runToggle(["omarchy-toggle-idle", "toggle"])
-          }
+          X00Section {
+            title: "Screen & sleep"
+            summary: root.stayAwakeLive ? "Stay awake"
+              : (root.screenOffDelay ? "Screen off " + root.durationLabel(root.screenOffDelay) : "Screen stays on")
+                + " · " + (root.sleepDelay ? "sleep " + root.durationLabel(root.sleepDelay) : "no sleep")
+            expanded: root.openIdle
+            onToggled: root.openIdle = !root.openIdle
 
-          Toggle {
-            width: parent.width
-            label: "Smooth mode"
-            description: root.smoothMode ? "Performance on battery too, glass blur off" : "Battery life first; turn on for smoother scrolling"
-            checked: root.smoothMode
-            foreground: root.bar.foreground
-            fontFamily: root.bar.fontFamily
-            onClicked: root.runToggle([root.smoothModeBin, "toggle"])
-          }
-
-          // Screen off and sleep after idle.
-          Repeater {
-            model: [
-              { title: "Screen off after", key: "screen-off", choices: root.screenOffDelays },
-              { title: "Sleep after", key: "sleep", choices: root.sleepDelays }
-            ]
-
-            Column {
-              id: timerBlock
-              required property var modelData
+            Toggle {
               width: parent.width
-              spacing: Style.space(4)
-              topPadding: Style.space(4)
+              label: "Stay awake"
+              description: root.stayAwake ? "No idle lock, screensaver or sleep" : "Idles, locks and sleeps as usual"
+              checked: root.stayAwake
+              foreground: root.bar.foreground
+              fontFamily: root.bar.fontFamily
+              onClicked: root.runToggle(["omarchy-toggle-idle", "toggle"])
+            }
 
-              Text {
-                textFormat: Text.PlainText
-                text: timerBlock.modelData.title + (root.stayAwakeLive ? "  (paused: Stay awake)" : "")
-                color: root.bar.foreground
-                opacity: 0.6
-                font.family: root.bar.fontFamily
-                font.pixelSize: Style.font.bodySmall
-              }
+            X00StepSlider {
+              title: "Screen off after" + (root.stayAwakeLive ? "  (paused)" : "")
+              steps: root.screenOffDelays
+              current: root.screenOffDelay
+              onPicked: function(seconds) { root.runToggle([root.idleTimersBin, "screen-off", String(seconds)]) }
+            }
 
-              Row {
-                id: timerRow
-                width: parent.width
-                spacing: Style.space(4)
-                readonly property real cellWidth: (width - spacing * (timerBlock.modelData.choices.length - 1)) / timerBlock.modelData.choices.length
+            X00StepSlider {
+              title: "Sleep after" + (root.stayAwakeLive ? "  (paused)" : "")
+              steps: root.sleepDelays
+              current: root.sleepDelay
+              onPicked: function(seconds) { root.runToggle([root.idleTimersBin, "sleep", String(seconds)]) }
+            }
+          }
 
-                Repeater {
-                  model: timerBlock.modelData.choices
-                  Button {
-                    required property var modelData
-                    width: timerRow.cellWidth
-                    text: root.delayChoiceLabel(modelData)
-                    fontSize: Style.font.bodySmall
-                    foreground: root.bar.foreground
-                    fontFamily: root.bar.fontFamily
-                    bordered: true
-                    active: (timerBlock.modelData.key === "sleep" ? root.sleepDelay : root.screenOffDelay) === modelData
-                    onClicked: root.runToggle([root.idleTimersBin, timerBlock.modelData.key, String(modelData)])
-                  }
-                }
-              }
+          X00Section {
+            title: "Performance"
+            summary: root.smoothMode ? "Smooth mode" : "Battery first"
+            expanded: root.openPerformance
+            onToggled: root.openPerformance = !root.openPerformance
+
+            Toggle {
+              width: parent.width
+              label: "Smooth mode"
+              description: root.smoothMode ? "Performance on battery too, glass blur off" : "Battery life first; turn on for smoother scrolling"
+              checked: root.smoothMode
+              foreground: root.bar.foreground
+              fontFamily: root.bar.fontFamily
+              onClicked: root.runToggle([root.smoothModeBin, "toggle"])
             }
           }
         }
+      }
+      } // x00: Flickable
+    }
+  }
+
+  // x00: a dropdown section: a header row (title, current state, chevron)
+  // that opens and closes the controls below it.
+  component X00Section: Column {
+    id: section
+    property string title: ""
+    property string summary: ""
+    property bool expanded: false
+    signal toggled()
+    default property alias body: sectionBody.data
+
+    width: parent.width
+    spacing: 0
+
+    Item {
+      width: parent.width
+      implicitHeight: Math.max(sectionTitle.implicitHeight, sectionSummary.implicitHeight) + Style.space(14)
+
+      Rectangle {
+        anchors.fill: parent
+        radius: Style.space(6)
+        color: root.bar.foreground
+        opacity: headerMouse.containsMouse ? 0.06 : 0
+      }
+
+      Text {
+        id: sectionTitle
+        anchors.left: parent.left
+        anchors.leftMargin: Style.space(6)
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: section.title
+        color: root.bar.foreground
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.body
+        font.bold: true
+      }
+
+      Text {
+        id: sectionSummary
+        anchors.right: chevron.left
+        anchors.rightMargin: Style.space(8)
+        anchors.left: sectionTitle.right
+        anchors.leftMargin: Style.space(12)
+        anchors.verticalCenter: parent.verticalCenter
+        horizontalAlignment: Text.AlignRight
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+        text: section.summary
+        color: root.bar.foreground
+        opacity: 0.6
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.bodySmall
+      }
+
+      Text {
+        id: chevron
+        anchors.right: parent.right
+        anchors.rightMargin: Style.space(6)
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: "\uf078"
+        color: root.bar.foreground
+        opacity: 0.7
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.caption
+        rotation: section.expanded ? 180 : 0
+        Behavior on rotation { NumberAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic } }
+      }
+
+      MouseArea {
+        id: headerMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: section.toggled()
+      }
+    }
+
+    Item {
+      width: parent.width
+      clip: true
+      height: section.expanded ? sectionBody.implicitHeight + Style.space(10) : 0
+      visible: height > 0
+      Behavior on height { NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic } }
+
+      Column {
+        id: sectionBody
+        y: Style.space(4)
+        x: Style.space(6)
+        width: parent.width - Style.space(12)
+        spacing: Style.space(8)
+      }
+    }
+  }
+
+  // x00: a slider over fixed stops (seconds); applies when released.
+  component X00StepSlider: Column {
+    id: stepSlider
+    property string title: ""
+    property var steps: []
+    property int current: 0
+    signal picked(int seconds)
+
+    width: parent.width
+    spacing: Style.space(2)
+
+    readonly property int liveIndex: Math.max(0, Math.min(steps.length - 1, Math.round(slider.liveValue)))
+
+    Item {
+      width: parent.width
+      implicitHeight: sliderTitle.implicitHeight
+
+      Text {
+        id: sliderTitle
+        anchors.left: parent.left
+        textFormat: Text.PlainText
+        text: stepSlider.title
+        color: root.bar.foreground
+        opacity: 0.6
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.bodySmall
+      }
+
+      Text {
+        anchors.right: parent.right
+        textFormat: Text.PlainText
+        text: stepSlider.steps.length ? root.durationLabel(stepSlider.steps[stepSlider.liveIndex]) : ""
+        color: root.bar.foreground
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.bodySmall
+        font.bold: true
+      }
+    }
+
+    PanelSlider {
+      id: slider
+      width: parent.width
+      bar: root.bar
+      minimum: 0
+      maximum: Math.max(1, stepSlider.steps.length - 1)
+      step: 1
+      integer: true
+      value: root.stepIndex(stepSlider.steps, stepSlider.current)
+      onReleased: function(v) {
+        var seconds = stepSlider.steps[Math.max(0, Math.min(stepSlider.steps.length - 1, Math.round(v)))]
+        if (seconds !== stepSlider.current) stepSlider.picked(seconds)
       }
     }
   }

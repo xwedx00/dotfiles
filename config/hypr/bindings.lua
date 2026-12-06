@@ -53,7 +53,7 @@ for _, keys in ipairs({
   hl.unbind(keys)
 end
 
--- Super+E: Files (Folio, Omarchy 4.6's file manager; Nautilus is gone).
+-- Super+E: Files (Folio).
 o.bind("SUPER + E", "File manager", { omarchy = "files" })
 
 -- Super+W: Chromium, bringing an open window forward or starting it.

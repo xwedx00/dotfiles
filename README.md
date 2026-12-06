@@ -35,16 +35,16 @@
     <td><img src="assets/screenshots/vantablack/update-prompt.png" alt="update prompt"></td>
   </tr>
   <tr>
-    <td align="center"><sub>battery panel: 24 h + session graphs, Smooth mode, timers</sub></td>
+    <td align="center"><sub>battery panel: 24 h + session graphs, power profile</sub></td>
     <td align="center"><sub>the one-prompt updater at login</sub></td>
   </tr>
   <tr>
     <td><img src="assets/screenshots/vantablack/desktop.png" alt="terminals"></td>
-    <td><img src="assets/screenshots/boot-splash.png" alt="boot splash"></td>
+    <td><img src="assets/screenshots/vantablack/battery-settings.png" alt="battery panel settings"></td>
   </tr>
   <tr>
     <td align="center"><sub>fastfetch · the shortcut config</sub></td>
-    <td align="center"><sub>boot splash &amp; login follow the theme</sub></td>
+    <td align="center"><sub>dropdowns and sliders below the power profile</sub></td>
   </tr>
 </table>
 
@@ -60,7 +60,7 @@
 | **Theme**       | Generated from the wallpaper by [Aether](https://github.com/omacom/aether) |
 | **Wallpapers**  | [wallhaven](https://wallhaven.cc), one keypress away               |
 | **Terminal**    | foot                                                               |
-| **Browser**     | Chromium (+ Ladybird)                                              |
+| **Browser**     | Chromium (ships with Omarchy)                                      |
 | **Editor**      | VS Code                                                            |
 | **Music**       | Spotify, native Wayland, controlled from the bar                   |
 | **Boot**        | Limine menu named x00 + Plymouth/SDDM, all in the theme's colours  |
@@ -71,9 +71,9 @@
 
 **Spotify in the bar.** Album art and the song name, fixed width so nothing shifts when the track changes. `F17` opens a keyboard panel: `←/→` track, `↑` repeat, `↓` shuffle, `Space` play/pause. Press `F17` twice to bring up the app; if Spotify isn't running it starts quietly on workspace 5 (or the next empty one).
 
-**A battery panel that does more.** Two graphs: your charge over the last 24 hours, and the current (or last) unplugged session. Alongside them: level then → now, screen-on vs screen-off time, time asleep or powered off, drain per awake hour, average/peak/live watts, voltage and battery health. Built from UPower's history, the journal and a ~35 ms once-a-minute logger, and drawn only while the panel is open. Plus the screensaver toggle and delay, Stay awake, screen-off and sleep timers, and **Smooth mode**: performance profile on battery and no glass blur, for butter-smooth scrolling on an Intel UHD iGPU. Timers never change with the power profile.
+**A battery panel that does more.** Two graphs: your charge over the last 24 hours, and the current (or last) unplugged session. Alongside them: level then → now, screen-on vs screen-off time, time asleep or powered off, drain per awake hour, average/peak/live watts, voltage and battery health. Built from UPower's history, the journal and a ~35 ms once-a-minute logger, and drawn only while the panel is open. Below the power profile, three dropdowns keep the rest out of the way, each showing its current state when closed: **Screensaver** (on/off and a slider for when it starts), **Screen & sleep** (Stay awake, plus sliders for screen-off and sleep), and **Performance** (**Smooth mode**: performance profile on battery and no glass blur, for butter-smooth scrolling on an Intel UHD iGPU). The card scrolls when it's taller than the screen. Timers never change with the power profile.
 
-**Wallpaper → whole theme.** `Super+Shift+W` pulls a random wallpaper from wallhaven's **top list of the past month** and Aether turns it into a full Omarchy theme: terminal, bar, Hyprland borders, btop, VS Code, Discord (Vencord) and more. OKLab median-cut extraction in `normal` mode, with a readability pass. SFW draws only SFW wallpapers from the General and Anime categories; `Super+Shift+Alt+W` is the NSFW variant: sketchy and NSFW wallpapers from all three categories. It never repeats: every wallpaper it has shown is remembered and skipped from then on. If a pick fails (network, or an image too big for Aether), it quietly tries once more before telling you. The modern replacement for the old pywal script.
+**Wallpaper → whole theme.** `Super+Shift+W` pulls a random wallpaper from wallhaven's **top list of the past month** and Aether turns it into a full Omarchy theme: terminal, bar, Hyprland borders, btop, VS Code, Discord (Vencord) and more. OKLab median-cut extraction in `normal` mode, with a readability pass. SFW draws only SFW wallpapers from the General and Anime categories; `Super+Shift+Alt+W` is the NSFW variant: sketchy and NSFW wallpapers from all three categories. It never repeats: every wallpaper it has shown is remembered and skipped from then on. If a pick fails (network, or an image too big for Aether), it quietly tries once more before telling you.
 
 **One-prompt maintenance.** After login, once the network is up, a single floating window asks whether to update. Yes runs pacman `-Syu`, AUR, Omarchy migrations, mise tools and firmware, then cleans orphans, the package cache, AUR build dirs, old tool versions and old logs. Unused caches are also trimmed a few minutes after every login.
 
@@ -81,7 +81,7 @@
 
 **Favourites, one heart away.** The same picker has a heart on every wallpaper: click it (or press `H`) and the wallpaper is kept for good in `~/Pictures/Wallhaven/Favorites`. The **Favorites** button (or `F`) shows only those; pick one and its theme comes back too. Hearts match by content and wallhaven id, so a wallpaper is hearted wherever it shows up. Downloads themselves land in `~/Pictures/Wallhaven` (newest 40 kept).
 
-**A bar you can always read.** Whenever the wallpaper or theme changes, the strip behind the bar is measured (never shown): if it's too close in brightness to the bar's text (a light sky behind light text, say), the bar gets a 50% tint of the theme background; on a dark top it stays see-through.
+**A bar you can always read.** Whenever the wallpaper or theme changes, the strip behind the bar is measured (never shown): if it's too close in brightness to the bar's text (a light sky behind light text, say), or any eighth of it has a harsh bright patch, the bar gets a 50% tint of the theme background; on a dark top it stays see-through.
 
 **x00 everywhere.** About (fastfetch), screensaver and the bar's menu button. Generated from one script, so it stays consistent, and recoloured with every theme.
 
@@ -131,7 +131,7 @@ Only the changes from stock Omarchy. `Super+K` shows the full list.
 | `F17` | Spotify panel (twice: the app) |
 | Touchpad | Natural scrolling |
 
-Removed: shortcuts for the removed preinstalls (Omacalc, Signal, Obsidian, Omawrite, 1Password, tmux, herdr) and the preinstalled web apps.
+Off: shortcuts for the preinstalled apps that aren't installed (Omacalc, Signal, Obsidian, Omawrite, 1Password, tmux, herdr) and the preinstalled web apps.
 
 <br>
 

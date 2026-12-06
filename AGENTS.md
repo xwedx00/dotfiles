@@ -45,7 +45,7 @@ Read it before editing anything.
 | `~/.config/omarchy/extensions/omarchy-menu.jsonc` | Menu relabels/hides |
 | `~/.config/omarchy/branding/*.txt` | x00 art for About and the screensaver |
 | `~/.config/omarchy/plugins/x00-spotify/` | Spotify bar widget + F17 panel |
-| `~/.config/omarchy/plugins/x00.power/` | Clone of Omarchy's battery panel + switches and timers |
+| `~/.config/omarchy/plugins/x00.power/` | Clone of Omarchy's battery panel: x00 graphs, then below the power profile three dropdowns (`X00Section`: Screensaver, Screen & sleep, Performance) with step sliders (`X00StepSlider`, applied on release). The card scrolls (`Flickable` + `WheelScroll`) |
 | `~/.config/omarchy/plugins/x00.tray/` | Clone of the tray: always expanded, Claude icon left-click → menu |
 | `~/.config/omarchy/plugins/x00.image-picker/` | Clone of the image picker. Only in the background picker (dirs include `current/theme/backgrounds`): heart on each card (`H`), Wallpapers/Favorites buttons (`F`). Calls `x00-wall-fav`. Theme picker and other pickers unchanged. All edits are marked `x00:` |
 | `~/.config/omarchy/plugins/x00-menu-button/` | "x00" text button that opens the Omarchy menu |
@@ -81,10 +81,8 @@ then every 60 s while open. Keep it that way; no animations in the bar.
 - The x00 plugins read `qs.Commons` colours live, so they never hard-code colours.
   Keep it that way.
 - fastfetch colours the x00 art from the terminal palette.
-- Omarchy 4.6 recolours the boot splash, login screen and shutdown icon on
-  every theme change itself (`omarchy-theme-set-splash`, passwordless for
-  wheel). The old x00-sync-boot-theme / x00-power-action pair is gone; the
-  custom x00 boot logo is not used, since it would mean editing package files.
+- Omarchy recolours the boot splash, login screen and shutdown icon on every
+  theme change itself (`omarchy-theme-set-splash`, passwordless for wheel).
 - The Limine menu is ours: `system/x00-boot-theme` (→ /usr/local/bin, root)
   renames the "Omarchy" entry and header to x00 and copies the theme colours
   into /boot/limine.conf, then re-enrolls the config checksum
@@ -138,15 +136,14 @@ quickshell log -i <instance> -t 300 | grep -iE 'x00|TypeError|ReferenceError'
   `hl.dsp.window.kill()` force-kills the active window, so test it only on a
   throwaway window and check focus first.
 - **Testing the picker:** it shows the real wallpaper behind it and history thumbnails, which may be NSFW. Point `omarchy-menu-images` at a test folder whose path contains `omarchy/current/theme/backgrounds` with stock images, set a stock image live with `omarchy-shell -q background set`, screenshot on empty workspace 8 with DND, then restore. Drive it with `wtype`.
-- **Plugin hot-reload leaves stale instances.** After a series of plugin edits,
-  `omarchy shell toggle` can reach an old copy. `omarchy restart shell` fixes it.
+- **Plugin QML is cached.** The shell notices edits ("Local plugin changed")
+  but keeps the loaded panel; run `omarchy restart shell` to see a change.
 - **IPC timeout:** `omarchy plugin clone/enable` and `omarchy bar set` can
   exceed the default 2 s IPC timeout and half-apply. Prefix
   `OMARCHY_SHELL_IPC_TIMEOUT=20s`.
-- **Menu extension overrides replace the whole row.** Repeat `icon` and
-  `label` from `/usr/share/omarchy/default/omarchy/omarchy-menu.jsonc`, or the
-  row shows its raw id. Those lines contain private-use icon glyphs that exact
-  text-replace tools can't match, so edit with a script.
+- **Menu extension overrides merge** with Omarchy's row
+  (`/usr/share/omarchy/default/omarchy/omarchy-menu.jsonc`): set only the
+  fields you change, e.g. `"update.omarchy": {"label": "x00"}`.
 - **Preinstalled shortcuts** are switched off by
   `~/.local/state/omarchy/preinstalls-removed`. Check what's live with
   `omarchy menu keybindings --print`, not the default binding files.
