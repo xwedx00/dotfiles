@@ -129,7 +129,7 @@ Only the changes from stock Omarchy. `Super+K` shows the full list.
 | `Super + Shift + W` | Random wallpaper + theme (SFW) |
 | `Super + Shift + Alt + W` | Random wallpaper + theme (sketchy/NSFW) |
 | `F17` | Spotify panel (twice: the app) |
-| Touchpad | Natural scrolling |
+| Touchpad | Natural scrolling · bottom-right corner (or two-finger tap) right-clicks |
 
 Off: shortcuts for the preinstalled apps that aren't installed (Omacalc, Signal, Obsidian, Omawrite, 1Password, tmux, herdr) and the preinstalled web apps.
 

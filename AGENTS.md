@@ -39,7 +39,7 @@ Read it before editing anything.
 | --- | --- |
 | `~/.config/hypr/hyprland.lua` | Render scheduling, Smooth mode blur hook, Chromium → workspace 2 |
 | `~/.config/hypr/bindings.lua` | Every shortcut change, commented with what it replaced |
-| `~/.config/hypr/input.lua` | Natural scrolling |
+| `~/.config/hypr/input.lua` | Natural scrolling; Windows-style right click (`clickfinger_behavior = false`: bottom-right corner) |
 | `~/.config/hypr/autostart.lua` | Update prompt at login |
 | `~/.config/omarchy/shell.json` | Bar layout, idle (screensaver/lock), dock pins |
 | `~/.config/omarchy/extensions/omarchy-menu.jsonc` | Menu relabels/hides |
