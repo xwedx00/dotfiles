@@ -57,12 +57,16 @@
 -- hl.gesture({ fingers = 3, direction = "left", action = function() hl.dispatch(hl.dsp.focus({ direction = "l" })) end })
 -- hl.gesture({ fingers = 3, direction = "right", action = function() hl.dispatch(hl.dsp.focus({ direction = "r" })) end })
 
--- x00: natural scrolling for mouse wheel and touchpad.
+-- x00: natural scrolling for mouse wheel and touchpad, and Windows-style
+-- right click: pressing the bottom-right corner of the touchpad is a right
+-- click (button areas) instead of needing a two-finger press. A two-finger
+-- tap still right-clicks too.
 hl.config({
   input = {
     natural_scroll = true,
     touchpad = {
       natural_scroll = true,
+      clickfinger_behavior = false,
     },
   },
 })
