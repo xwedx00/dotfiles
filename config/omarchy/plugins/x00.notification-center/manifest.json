@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "x00.notification-center",
+  "name": "Notification Center",
+  "version": "1.0.0",
+  "author": "x00",
+  "description": "A bell after the clock with the notification queue, saved-for-later and snoozed notifications",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Panel.qml" },
+  "barWidget": {
+    "displayName": "Notification Center",
+    "description": "Queue, save for later, snooze and dismiss notifications",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "center"
+  }
+}

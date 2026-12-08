@@ -8,6 +8,9 @@
           "formatAlt": "d MMMM 'W'ww yyyy",
           "id": "omarchy.clock",
           "verticalFormat": "HH\n—\nmm"
+        },
+        {
+          "id": "x00.notification-center"
         }
       ],
       "centerBegin": [
@@ -165,10 +168,12 @@
     "position": "top"
   },
   "cloneSourceRestores": [
-    "x00.image-picker"
+    "x00.image-picker",
+    "x00.notifications"
   ],
   "disabledPlugins": [
-    "omarchy.image-picker"
+    "omarchy.image-picker",
+    "omarchy.notifications"
   ],
   "dock": {
     "pinned": [
@@ -188,6 +193,9 @@
   "plugins": [
     {
       "id": "x00.image-picker"
+    },
+    {
+      "id": "x00.notifications"
     }
   ],
   "version": 1
