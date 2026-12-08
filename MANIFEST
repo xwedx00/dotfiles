@@ -19,6 +19,8 @@ config/omarchy/plugins/x00.power              .config/omarchy/plugins/x00.power
 config/omarchy/plugins/x00.tray               .config/omarchy/plugins/x00.tray
 config/omarchy/plugins/x00-menu-button        .config/omarchy/plugins/x00-menu-button
 config/omarchy/plugins/x00.image-picker       .config/omarchy/plugins/x00.image-picker
+config/omarchy/plugins/x00.notifications      .config/omarchy/plugins/x00.notifications
+config/omarchy/plugins/x00.notification-center .config/omarchy/plugins/x00.notification-center
 
 config/x00/branding                           .config/x00/branding
 config/x00/idle.json                          .config/x00/idle.json

@@ -56,7 +56,7 @@
 | --------------- | ------------------------------------------------------------------ |
 | **Base**        | [Omarchy](https://omarchy.org) 4.6 on Arch Linux                   |
 | **WM**          | Hyprland 0.57, Lua config                                          |
-| **Bar / shell** | Omarchy shell (Quickshell) + five custom plugins                   |
+| **Bar / shell** | Omarchy shell (Quickshell) + seven custom plugins                  |
 | **Theme**       | Generated from the wallpaper by [Aether](https://github.com/omacom/aether) |
 | **Wallpapers**  | [wallhaven](https://wallhaven.cc), one keypress away               |
 | **Terminal**    | foot                                                               |
@@ -70,6 +70,8 @@
 ## ✦ Features
 
 **Spotify in the bar.** Album art and the song name, fixed width so nothing shifts when the track changes. `F17` opens a keyboard panel: `←/→` track, `↑` repeat, `↓` shuffle, `Space` play/pause. Press `F17` twice to bring up the app; if Spotify isn't running it starts quietly on workspace 5 (or the next empty one).
+
+**A notification center after the clock.** Every popup, critical ones too, leaves after 5 seconds and waits in the queue. The bell shows how many arrived since you last looked (right-click toggles do not disturb). The panel groups the queue by app, newest first, with tabs for **Queue**, **Saved** and **Snoozed**. Each notification can be opened (focuses the app's window), **saved for later**, **snoozed** (15 minutes, 1 hour, 3 hours, this evening or tomorrow morning; it comes back as a fresh popup), copied or dismissed; a whole app's group, or a whole tab, clears in one click. Search with `/`, and drive it all from the keyboard: `j/k`, `Enter`, `s`, `z`, `c`, `x`, `d`, `1/2/3`. The queue keeps 300 notifications for up to 7 days.
 
 **A battery panel that does more.** Two graphs: your charge over the last 24 hours, and the current (or last) unplugged session. Alongside them: level then → now, screen-on vs screen-off time, time asleep or powered off, drain per awake hour, average/peak/live watts, voltage and battery health. Built from UPower's history, the journal and a ~35 ms once-a-minute logger, and drawn only while the panel is open. Below the power profile, three dropdowns keep the rest out of the way, each showing its current state when closed: **Screensaver** (on/off and a slider for when it starts), **Screen & sleep** (Stay awake, plus sliders for screen-off and sleep), and **Performance** (**Smooth mode**: performance profile on battery and no glass blur, for butter-smooth scrolling on an Intel UHD iGPU). The card scrolls when it's taller than the screen. Timers never change with the power profile.
 
@@ -165,7 +167,8 @@ dotfiles/
 ├── config/
 │   ├── hypr/             Hyprland overrides (Lua)
 │   ├── omarchy/          shell.json, menu tweaks, branding, plugins/
-│   │   └── plugins/      x00-spotify · x00.power · x00.tray · x00-menu-button · x00.image-picker
+│   │   └── plugins/      x00-spotify · x00.power · x00.tray · x00-menu-button · x00.image-picker ·
+│   │                     x00.notifications · x00.notification-center
 │   ├── x00/              logo generator, idle timers
 │   ├── systemd/user/     cache cleanup, battery log and bar tint units
 │   ├── mise/             gh pinned
