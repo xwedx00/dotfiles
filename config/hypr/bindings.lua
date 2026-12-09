@@ -81,3 +81,4 @@ o.rebind("SUPER + TAB", "Focus last window", (os.getenv("HOME") or "") .. "/.loc
 local x00_wall = (os.getenv("HOME") or "") .. "/.local/bin/x00-wall"
 o.bind("SUPER + SHIFT + W", "Random wallpaper + theme (SFW)", x00_wall .. " sfw")
 o.bind("SUPER + SHIFT + ALT + W", "Random wallpaper + theme (NSFW)", x00_wall .. " nsfw")
+o.bind("SUPER + ALT + W", "Wallhaven app (taste, dry runs, history)", "omarchy-shell shell summon x00.wallhaven '{}'")

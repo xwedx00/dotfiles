@@ -15,6 +15,8 @@
 #                                   wallhaven; artists are tags, see above)
 #   share <0-50>                    how often favourites lead a pick, in % (25)
 #   prefs                           everything above, as JSON
+#   history | favs | stats          what the Wallhaven app shows, as JSON
+#   simulate <n>                    the favourite balance over n picks (records nothing)
 #   dislike [file|id]               never show it again, drop it from history,
 #                                   favourites and downloads, and fetch a new
 #                                   wallpaper if it's the current one
@@ -69,6 +71,12 @@ fi
 touch "$disliked_file" "$seen_file"
 
 exec 8>"${XDG_RUNTIME_DIR:-/tmp}/x00-wall-tags.lock"
+
+trace() { # same as x00-wall's: JSON lines into $X00_WALL_TRACE
+  [[ -n ${X00_WALL_TRACE:-} ]] || return 0
+  local f=$1; shift
+  jq -cn "$@" "$f" >>"$X00_WALL_TRACE" 2>/dev/null || true
+}
 
 write_json() { # file, then jq args: rewrite the file through jq atomically
   local file=$1; shift
@@ -194,32 +202,118 @@ excludes() {
 }
 
 check() {
-  local id=$1 data
-  data=$(info "$id" 2>/dev/null) || return 0   # offline: the search already excluded by name
-  jq -e --argjson d "$data" '
+  local id=$1 data why
+  if ! data=$(info "$id" 2>/dev/null); then   # offline: the search already excluded by name
+    trace '{step:"check", id:$i, ok:true, why:"tags unknown (offline): allowed"}' --arg i "$id"
+    return 0
+  fi
+  why=$(jq -r --argjson d "$data" '
     . as $p
     | ($p.blockTags | map(.id)) as $bt | ($p.blockWords | map(ascii_downcase)) as $bw
     | ($p.blockUsers | map(ascii_downcase)) as $bu
-    | (($d.uploader|ascii_downcase) as $u | ($bu | index($u)) != null)
-      or any($d.tags[]; (.id as $i | ($bt | index($i)) != null)
-                     or ((.name|ascii_downcase) as $n | any($bw[]; . as $w | $n | contains($w))))
-    | not' "$prefs_file" >/dev/null
+    | ($d.uploader|ascii_downcase) as $u
+    | if ($bu | index($u)) != null then "blocked creator: \($d.uploader)"
+      else ([$d.tags[] | .id as $i | (.name|ascii_downcase) as $n
+              | if ($bt | index($i)) != null then "blocked tag: \(.name)"
+                else ([$bw[] | select(. as $w | $n | contains($w))] | first) as $w
+                     | if $w then "blocked keyword: \($w) (in \(.name))" else empty end end] | first) // "" end' "$prefs_file")
+  local ok=true; [[ -n $why ]] && ok=false
+  trace '{step:"check", id:$i, ok:($ok=="true"), why:(if $w=="" then "no blocked tag, keyword or creator" else $w end), uploader:$d.uploader, tags:($d.tags|length)}' \
+    --arg i "$id" --arg ok "$ok" --arg w "$why" --argjson d "$data"
+  [[ $ok == true ]]
 }
 
 # Which favourite leads this pick (or nothing): never two in a row, about
 # likeShare % of the rest, the longest-unused favourite first.
 pickfav() {
-  local share roll
+  local share roll last hearts=false choice="" order
   share=$(jq -r '.likeShare // 25 | if . < 0 then 0 elif . > 50 then 50 else . end | floor' "$prefs_file")
-  jq -e '.lastWasFav == true' "$fav_state" >/dev/null && return 0
-  roll=$(( RANDOM % 100 ))
-  (( roll < share )) || return 0
-  local hearts=false
+  last=$(jq -r '.lastWasFav == true' "$fav_state")
   compgen -G "$wall_dir/Favorites/wallhaven-*" >/dev/null && hearts=true
-  jq -r --argjson hearts $hearts --slurpfile st "$fav_state" '
+  order=$(jq -c --argjson hearts $hearts --slurpfile st "$fav_state" '
     ($st[0].used // {}) as $u
-    | [(.likeTags[] | "tag:\(.id)"), (.likeUsers[] | "user:\(.)"), (if $hearts then "hearts" else empty end)]
-    | map({k: ., t: ($u[.] // 0)}) | sort_by(.t) | .[0].k // empty' "$prefs_file"
+    | [(.likeTags[] | {k: "tag:\(.id)", name}), (.likeUsers[] | {k: "user:\(.)", name: .}),
+       (if $hearts then {k: "hearts", name: "like your hearted wallpapers"} else empty end)]
+    | map(. + {t: ($u[.k] // 0)}) | sort_by(.t)' "$prefs_file")
+  roll=$(( RANDOM % 100 ))
+  if [[ $last == true ]]; then
+    trace '{step:"route", route:"toplist", why:"the last pick came from a favourite, so this one is a normal pick", share:($s|tonumber), favourites:$o}' --arg s "$share" --argjson o "$order"
+    return 0
+  fi
+  if [[ $order == "[]" ]]; then
+    trace '{step:"route", route:"toplist", why:"no favourites yet", share:($s|tonumber), favourites:[]}' --arg s "$share"
+    return 0
+  fi
+  if (( roll >= share )); then
+    trace '{step:"route", route:"toplist", why:"rolled \($r) of 100, favourites lead below \($s)", roll:($r|tonumber), share:($s|tonumber), favourites:$o}' --arg r "$roll" --arg s "$share" --argjson o "$order"
+    return 0
+  fi
+  choice=$(jq -r '.[0].k' <<<"$order")
+  trace '{step:"route", route:"favourite", choice:$c, name:($o[0].name), why:"rolled \($r) of 100 (below \($s)); \($o[0].name) has waited longest", roll:($r|tonumber), share:($s|tonumber), favourites:$o}' \
+    --arg c "$choice" --arg r "$roll" --arg s "$share" --argjson o "$order"
+  printf '%s\n' "$choice"
+}
+
+# What the app shows.
+history_json() { # every wallhaven wallpaper set (log), then earlier ones (seen list)
+  local log="$state_dir/wallhaven-history.jsonl"
+  touch "$log"
+  local favs
+  favs=$(find "$wall_dir/Favorites" -maxdepth 1 -name 'wallhaven-*' -printf '%f\n' 2>/dev/null | sed -E 's/^wallhaven-([a-z0-9]+)\..*/\1/' | jq -R . | jq -sc .)
+  {
+    jq -c 'select(.id|test("^[a-z0-9]+$"))' "$log" 2>/dev/null | tac
+    tac "$seen_file" | grep -E '^[a-z0-9]{4,12}$' | jq -R '{id: ., ts: null, how: "earlier"}' -c
+  } | jq -sc --argjson favs "$favs" --rawfile dis "$disliked_file" --slurpfile cache "$cache_file" \
+      --arg wd "$wall_dir" --arg hd "$hist_dir" '
+    ($dis | split("\n") | map(select(length>0))) as $d
+    | unique_by(.id) as $u | [.[] | .id] as $order
+    | reduce .[] as $e ({seen: {}, out: []}; if .seen[$e.id] then . else .seen[$e.id] = true | .out += [$e] end) | .out
+    | map(. + {thumb: "https://th.wallhaven.cc/small/\(.id[0:2])/\(.id).jpg",
+               page: "https://wallhaven.cc/w/\(.id)",
+               hearted: ((.id) as $i | $favs | index($i) != null),
+               disliked: ((.id) as $i | $d | index($i) != null),
+               uploader: ($cache[0][.id].uploader // null),
+               mode: (.mode // $cache[0][.id].mode // "")})'
+}
+
+favs_json() {
+  find "$wall_dir/Favorites" -maxdepth 1 -type f \( -name '*.jpg' -o -name '*.jpeg' -o -name '*.png' \) -printf '%T@ %p\n' 2>/dev/null \
+    | sort -rn | cut -d' ' -f2- | jq -R . | jq -sc 'map({file: ., id: ((capture("wallhaven-(?<i>[a-z0-9]+)\\.") | .i) // null)})'
+}
+
+stats_json() {
+  local share
+  share=$(jq -r '.likeShare // 25' "$prefs_file")
+  jq -cn --slurpfile p "$prefs_file" --slurpfile st "$fav_state" \
+    --argjson seen "$(grep -c . "$seen_file" || true)" --argjson dis "$(grep -c . "$disliked_file" || true)" \
+    --argjson logged "$(grep -c . "$state_dir/wallhaven-history.jsonl" 2>/dev/null || echo 0)" \
+    --argjson hearts "$(find "$wall_dir/Favorites" -maxdepth 1 -name 'wallhaven-*' 2>/dev/null | wc -l)" '
+    $p[0] as $p | {seen: $seen, disliked: $dis, logged: $logged, hearted: $hearts,
+      share: ($p.likeShare // 25), effective: ((($p.likeShare // 25) / (100 + ($p.likeShare // 25))) * 100 | floor),
+      lastWasFav: ($st[0].lastWasFav // false), used: ($st[0].used // {}),
+      blocked: (($p.blockTags|length) + ($p.blockWords|length) + ($p.blockUsers|length)),
+      liked: (($p.likeTags|length) + ($p.likeUsers|length))}'
+}
+
+# simulate <n>: the balance rule over n picks, without recording anything.
+simulate() {
+  local n=${1:-100} share last=false i roll hearts=false out=""
+  [[ $n =~ ^[0-9]{1,4}$ ]] || n=100
+  share=$(jq -r '.likeShare // 25 | floor' "$prefs_file")
+  compgen -G "$wall_dir/Favorites/wallhaven-*" >/dev/null && hearts=true
+  local -a keys=()
+  mapfile -t keys < <(jq -r --argjson hearts $hearts '(.likeTags[] | "tag:\(.id)|\(.name)"), (.likeUsers[] | "user:\(.)|\(.)"), (if $hearts then "hearts|like your hearted wallpapers" else empty end)' "$prefs_file")
+  local -A used=() count=()
+  local seq="" fav=0 k best
+  for (( i = 0; i < n; i++ )); do
+    if [[ $last == true || ${#keys[@]} -eq 0 ]]; then last=false; seq+="."; continue; fi
+    roll=$(( RANDOM % 100 ))
+    if (( roll >= share )); then seq+="."; continue; fi
+    best=""; for k in "${keys[@]}"; do [[ -z $best || ${used[$k]:-0} -lt ${used[$best]:-0} ]] && best=$k; done
+    used[$best]=$((i + 1)); count[$best]=$(( ${count[$best]:-0} + 1 )); fav=$((fav + 1)); last=true; seq+="F"
+  done
+  for k in "${keys[@]}"; do out+="$(jq -cn --arg k "${k%%|*}" --arg nm "${k#*|}" --argjson c "${count[$k]:-0}" '{k:$k, name:$nm, count:$c}'),"; done
+  jq -cn --argjson n "$n" --argjson f "$fav" --arg seq "$seq" --argjson per "[${out%,}]" '{picks:$n, favourite:$f, toplist:($n-$f), sequence:$seq, per:$per}'
 }
 
 picked() {
@@ -287,6 +381,10 @@ case "${1:-}" in
   pickfav) pickfav ;;
   picked) picked "${2:-none}" ;;
   dislike) dislike "${2:-}" ;;
+  history) history_json ;;
+  favs) favs_json ;;
+  stats) stats_json ;;
+  simulate) simulate "${2:-100}" ;;
   remember) remember "${2:-}" "${3:-}" ;;
   -h | --help | "") sed -n '2,45p' "$0" ;;
   *) echo "x00-wall-tags: unknown command: $1" >&2; exit 1 ;;

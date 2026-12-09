@@ -196,6 +196,9 @@
     },
     {
       "id": "x00.notifications"
+    },
+    {
+      "id": "x00.wallhaven"
     }
   ],
   "version": 1
