@@ -21,6 +21,8 @@ config/omarchy/plugins/x00-menu-button        .config/omarchy/plugins/x00-menu-b
 config/omarchy/plugins/x00.image-picker       .config/omarchy/plugins/x00.image-picker
 config/omarchy/plugins/x00.notifications      .config/omarchy/plugins/x00.notifications
 config/omarchy/plugins/x00.notification-center .config/omarchy/plugins/x00.notification-center
+config/omarchy/plugins/x00.wallhaven          .config/omarchy/plugins/x00.wallhaven
+local/share/applications/x00-wallhaven.desktop .local/share/applications/x00-wallhaven.desktop
 
 config/x00/branding                           .config/x00/branding
 config/x00/idle.json                          .config/x00/idle.json
@@ -46,3 +48,4 @@ config/systemd/user/x00-bar-tint.service     .config/systemd/user/x00-bar-tint.s
 config/systemd/user/x00-bar-tint.path        .config/systemd/user/x00-bar-tint.path
 bin/x00-wall-history                          .local/bin/x00-wall-history
 bin/x00-wall-fav                              .local/bin/x00-wall-fav
+bin/x00-wall-tags                             .local/bin/x00-wall-tags

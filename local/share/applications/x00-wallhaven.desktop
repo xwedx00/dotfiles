@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Wallhaven
+GenericName=Wallpaper manager
+Comment=Your wallhaven taste, dry runs, history and hearted wallpapers for x00-wall
+Exec=omarchy-shell shell summon x00.wallhaven {}
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=wallpaper;wallhaven;x00;background;tags;

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "x00.wallhaven",
+  "name": "Wallhaven",
+  "version": "1.0.0",
+  "author": "x00",
+  "description": "Everything about x00-wall in one window: the current wallpaper and its tags, dry runs that show every decision, the full history, hearted wallpapers, blocked and favourite tags and creators, and the favourite balance. Open with: omarchy-shell shell summon x00.wallhaven '{}'",
+  "kinds": ["panel"],
+  "entryPoints": { "panel": "App.qml" }
+}
