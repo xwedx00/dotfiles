@@ -1,0 +1,293 @@
+#!/bin/bash
+# x00-wall-tags: what x00-wall picks from wallhaven. Block or favour tags and
+# creators, block keywords, dislike wallpapers. The background picker
+# (double-click the desktop) drives it; it works from a terminal too.
+#
+#   show <file|id>                  a wallpaper's uploader and tags, each with
+#                                   its state (blocked, liked, word), as JSON
+#   tag  <block|like|clear> <id> <name>   one exact tag
+#   tag  word <id> <name>           block the tag's keyword: "Rapi (Nikke)"
+#                                   and "Nikke: The Goddess of Victory" both
+#                                   give "nikke", which then blocks every tag
+#                                   containing it
+#   word <block|clear> <keyword>    a keyword by hand (x00-wall-tags word block nikke)
+#   user <block|like|clear> <name>  an uploader (the wallpaper's creator on
+#                                   wallhaven; artists are tags, see above)
+#   share <0-50>                    how often favourites lead a pick, in % (25)
+#   prefs                           everything above, as JSON
+#   dislike [file|id]               never show it again, drop it from history,
+#                                   favourites and downloads, and fetch a new
+#                                   wallpaper if it's the current one
+#
+# Used by x00-wall:
+#   excludes                        blocked tag names and keywords as search terms
+#   check <id>                      exit 0 if no blocked tag, keyword or uploader
+#   pickfav                         which favourite leads this pick, if any
+#   picked <fav|none>               record the pick, for the balance
+#   remember <id> <mode>            note an id's mode (sfw/nsfw/sketchy)
+#
+# Balance: about one pick in four (share) starts from a favourite, never two
+# in a row, and favourites take turns (the longest unused goes first). Your
+# hearted wallpapers count as one more favourite: wallhaven's "similar tags"
+# search (like:<id>) from a random hearted one. All
+# other picks are the normal random toplist pick. Blocked things and the
+# never-repeat list apply to both, so favourites only ever bring new wallpapers.
+#
+# Files:
+#   ~/.config/x00/wallhaven-prefs.json       your choices (kept out of the repo)
+#   ~/.local/state/x00/wallhaven-tags.json   tag/uploader cache, newest 400
+#   ~/.local/state/x00/wallhaven-fav-state.json  balance bookkeeping
+#   ~/.local/state/x00/wallhaven-disliked    disliked ids
+#   ~/.local/state/x00/wallhaven-seen        ids x00-wall never picks again
+set -euo pipefail
+
+key_file="$HOME/.config/x00/wallhaven.key"
+prefs_file="$HOME/.config/x00/wallhaven-prefs.json"
+old_blocked="$HOME/.config/x00/wallhaven-blocked-tags.json"
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/x00"
+cache_file="$state_dir/wallhaven-tags.json"
+fav_state="$state_dir/wallhaven-fav-state.json"
+disliked_file="$state_dir/wallhaven-disliked"
+seen_file="$state_dir/wallhaven-seen"
+wall_dir="$HOME/Pictures/Wallhaven"
+hist_dir="$HOME/.local/share/x00/wallpaper-history"
+extras="$HOME/.config/omarchy/backgrounds"
+current="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/current/background"
+cache_keep=400
+
+mkdir -p "$state_dir" "$(dirname "$prefs_file")"
+empty_prefs='{"blockTags":[],"blockWords":[],"blockUsers":[],"likeTags":[],"likeUsers":[],"likeShare":25}'
+if [[ ! -s $prefs_file ]]; then
+  if [[ -s $old_blocked ]]; then   # carry over the first version's blocked tags
+    jq -c --argjson e "$empty_prefs" '$e + {blockTags: .}' "$old_blocked" >"$prefs_file" && rm -f "$old_blocked"
+  else
+    echo "$empty_prefs" >"$prefs_file"
+  fi
+fi
+[[ -s $cache_file ]] || echo '{}' >"$cache_file"
+[[ -s $fav_state ]] || echo '{"lastWasFav":false,"used":{}}' >"$fav_state"
+touch "$disliked_file" "$seen_file"
+
+exec 8>"${XDG_RUNTIME_DIR:-/tmp}/x00-wall-tags.lock"
+
+write_json() { # file, then jq args: rewrite the file through jq atomically
+  local file=$1; shift
+  local tmp
+  tmp=$(mktemp "$file.XXXXXX")
+  if jq "$@" "$file" >"$tmp" && [[ -s $tmp ]]; then mv "$tmp" "$file"; else rm -f "$tmp"; return 1; fi
+}
+edit_prefs() { flock 8; write_json "$prefs_file" -c "$@"; flock -u 8; }
+
+id_of() { # file path or bare id -> wallhaven id (or nothing)
+  local arg=$1 base
+  if [[ $arg =~ ^[a-z0-9]{4,12}$ ]]; then printf '%s\n' "$arg"; return; fi
+  base=$(basename -- "$arg")
+  [[ $base =~ wallhaven- ]] || base=$(basename -- "$(readlink -f -- "$arg" 2>/dev/null || true)")
+  [[ $base =~ wallhaven-([a-z0-9]{4,12})\.(jpe?g|png)$ ]] && printf '%s\n' "${BASH_REMATCH[1]}"
+  return 0
+}
+
+clean_name() { # untrusted text -> one short line
+  local s=${1//$'\n'/ }
+  s=${s//$'\r'/ }
+  printf '%s' "${s:0:80}"
+}
+
+info() { # id -> {"uploader":..,"tags":[..]} from the API, cached
+  local id=$1 key="" json cached
+  cached=$(jq -c --arg id "$id" '.[$id] | select(.tags != null and .uploader != null) | {uploader, tags}' "$cache_file")
+  if [[ -n $cached ]]; then printf '%s\n' "$cached"; return; fi
+  [[ -r $key_file ]] && key=$(<"$key_file")
+  local headers=()
+  [[ -n $key ]] && headers=(-H "X-API-Key: $key")
+  json=$(curl -fsS --max-time 12 "${headers[@]}" "https://wallhaven.cc/api/v1/w/$id") || return 1
+  local data
+  data=$(jq -c '{uploader: ((.data.uploader.username // "")|tostring|.[0:40]),
+                 tags: [.data.tags[]? | select(.id|type=="number")
+                        | {id, name: (.name|tostring|.[0:80]), category: ((.category // "")|tostring|.[0:60])}] | .[0:80]}' <<<"$json") || return 1
+  flock 8
+  write_json "$cache_file" -c --arg id "$id" --argjson d "$data" --argjson keep $cache_keep \
+    '.[$id] = ((.[$id] // {}) + $d + {ts: now}) | to_entries | sort_by(-(.value.ts // 0)) | .[0:$keep] | from_entries'
+  flock -u 8
+  printf '%s\n' "$data"
+}
+
+# The keyword of a tag: what's inside its parentheses when there are some
+# ("Rapi (Nikke: The Goddess…)" -> "nikke"), else its name up to the first
+# ":" ("Nikke: The Goddess of Victory" -> "nikke"), else the whole name.
+keyword_of() {
+  jq -rn --arg n "$1" '
+    ($n | if test("\\(") then (capture("\\((?<k>[^):]+)") | .k) else split(":")[0] end)
+    | ascii_downcase | gsub("^\\s+|\\s+$"; "")'
+}
+
+show() {
+  local id data
+  id=$(id_of "${1:-}")
+  if [[ -z $id ]]; then echo '{"id":null,"tags":[]}'; return; fi
+  if ! data=$(info "$id"); then
+    jq -cn --arg id "$id" '{id:$id, tags:[], error:"offline"}'; return
+  fi
+  jq -c --arg id "$id" --argjson d "$data" \
+    --argjson disliked "$(grep -qx "$id" "$disliked_file" && echo true || echo false)" '
+    . as $p
+    | ($p.blockTags | map(.id)) as $bt | ($p.likeTags | map(.id)) as $lt
+    | ($p.blockWords | map(ascii_downcase)) as $bw
+    | {id: $id, disliked: $disliked,
+       uploader: (if $d.uploader == "" then null else
+         {name: $d.uploader,
+          state: (($d.uploader|ascii_downcase) as $u
+                  | if ($p.blockUsers | map(ascii_downcase) | index($u)) != null then "blocked"
+                    elif ($p.likeUsers | map(ascii_downcase) | index($u)) != null then "liked" else "" end)} end),
+       tags: [$d.tags[] | (.name|ascii_downcase) as $n | .id as $tid
+         | ([$bw[] | select(. as $w | $n | contains($w))] | first) as $word
+         | . + {state: (if ($bt | index($tid)) != null then "blocked"
+                        elif $word then "word"
+                        elif ($lt | index($tid)) != null then "liked" else "" end),
+                word: ($word // "")}]}' "$prefs_file"
+}
+
+tag_cmd() {
+  local action=${1:-} tid=${2:-} name
+  name=$(clean_name "${3:-}")
+  [[ $tid =~ ^[0-9]{1,9}$ ]] || { echo "x00-wall-tags: bad tag id" >&2; exit 1; }
+  case $action in
+    block) edit_prefs --argjson id "$tid" --arg n "$name" \
+      '.likeTags |= map(select(.id != $id)) | .blockTags = ((.blockTags | map(select(.id != $id))) + [{id:$id, name:$n}])' ;;
+    like) edit_prefs --argjson id "$tid" --arg n "$name" \
+      '.blockTags |= map(select(.id != $id)) | .likeTags = ((.likeTags | map(select(.id != $id))) + [{id:$id, name:$n}])' ;;
+    clear) edit_prefs --argjson id "$tid" '.blockTags |= map(select(.id != $id)) | .likeTags |= map(select(.id != $id))' ;;
+    word) word_cmd block "$(keyword_of "$name")"; return ;;
+    *) echo "x00-wall-tags: tag block|like|clear|word" >&2; exit 1 ;;
+  esac
+  echo "$action"
+}
+
+word_cmd() {
+  local action=${1:-} w
+  w=$(clean_name "${2:-}")
+  w=$(tr '[:upper:]' '[:lower:]' <<<"$w" | sed 's/^ *//; s/ *$//')
+  (( ${#w} >= 3 )) || { echo "x00-wall-tags: keyword too short (3 letters or more)" >&2; exit 1; }
+  case $action in
+    block) edit_prefs --arg w "$w" '.blockWords = ((.blockWords | map(select(. != $w))) + [$w])' ;;
+    clear) edit_prefs --arg w "$w" '.blockWords |= map(select(. != $w))' ;;
+    *) echo "x00-wall-tags: word block|clear" >&2; exit 1 ;;
+  esac
+  echo "$action $w"
+}
+
+user_cmd() {
+  local action=${1:-} u=${2:-}
+  [[ $u =~ ^[A-Za-z0-9._-]{1,40}$ ]] || { echo "x00-wall-tags: bad username" >&2; exit 1; }
+  case $action in
+    block) edit_prefs --arg u "$u" '.likeUsers |= map(select(. != $u)) | .blockUsers = ((.blockUsers | map(select(. != $u))) + [$u])' ;;
+    like) edit_prefs --arg u "$u" '.blockUsers |= map(select(. != $u)) | .likeUsers = ((.likeUsers | map(select(. != $u))) + [$u])' ;;
+    clear) edit_prefs --arg u "$u" '.blockUsers |= map(select(. != $u)) | .likeUsers |= map(select(. != $u))' ;;
+    *) echo "x00-wall-tags: user block|like|clear" >&2; exit 1 ;;
+  esac
+  echo "$action"
+}
+
+# Search terms: -"tag name" for each blocked tag and keyword.
+excludes() {
+  jq -r '[(.blockTags[].name), (.blockWords[])] | map(gsub("\""; "") | select(length > 0) | "-\"" + . + "\"") | join(" ")' "$prefs_file"
+}
+
+check() {
+  local id=$1 data
+  data=$(info "$id" 2>/dev/null) || return 0   # offline: the search already excluded by name
+  jq -e --argjson d "$data" '
+    . as $p
+    | ($p.blockTags | map(.id)) as $bt | ($p.blockWords | map(ascii_downcase)) as $bw
+    | ($p.blockUsers | map(ascii_downcase)) as $bu
+    | (($d.uploader|ascii_downcase) as $u | ($bu | index($u)) != null)
+      or any($d.tags[]; (.id as $i | ($bt | index($i)) != null)
+                     or ((.name|ascii_downcase) as $n | any($bw[]; . as $w | $n | contains($w))))
+    | not' "$prefs_file" >/dev/null
+}
+
+# Which favourite leads this pick (or nothing): never two in a row, about
+# likeShare % of the rest, the longest-unused favourite first.
+pickfav() {
+  local share roll
+  share=$(jq -r '.likeShare // 25 | if . < 0 then 0 elif . > 50 then 50 else . end | floor' "$prefs_file")
+  jq -e '.lastWasFav == true' "$fav_state" >/dev/null && return 0
+  roll=$(( RANDOM % 100 ))
+  (( roll < share )) || return 0
+  local hearts=false
+  compgen -G "$wall_dir/Favorites/wallhaven-*" >/dev/null && hearts=true
+  jq -r --argjson hearts $hearts --slurpfile st "$fav_state" '
+    ($st[0].used // {}) as $u
+    | [(.likeTags[] | "tag:\(.id)"), (.likeUsers[] | "user:\(.)"), (if $hearts then "hearts" else empty end)]
+    | map({k: ., t: ($u[.] // 0)}) | sort_by(.t) | .[0].k // empty' "$prefs_file"
+}
+
+picked() {
+  local k=${1:-none}
+  flock 8
+  if [[ $k == none ]]; then
+    write_json "$fav_state" -c '.lastWasFav = false'
+  else
+    write_json "$fav_state" -c --arg k "$k" '.lastWasFav = true | .used[$k] = now'
+  fi
+  flock -u 8
+}
+
+remember() {
+  local id=${1:-} mode=${2:-sfw}
+  [[ $id =~ ^[a-z0-9]{4,12}$ && $mode =~ ^(sfw|nsfw|sketchy)$ ]] || exit 1
+  flock 8
+  write_json "$cache_file" -c --arg id "$id" --arg mode "$mode" --argjson keep $cache_keep \
+    '.[$id] = ((.[$id] // {}) + {mode: $mode, ts: now}) | to_entries | sort_by(-(.value.ts // 0)) | .[0:$keep] | from_entries'
+  flock -u 8
+}
+
+dislike() {
+  local arg=${1:-} id cur_id mode
+  [[ -n $arg ]] || arg=$current
+  id=$(id_of "$arg")
+  [[ -n $id ]] || { notify-send -a "x00 wall" "Not a wallhaven wallpaper" "Only wallhaven wallpapers can be disliked." 2>/dev/null || true; exit 1; }
+
+  grep -qx "$id" "$disliked_file" || printf '%s\n' "$id" >>"$disliked_file"
+  grep -qx "$id" "$seen_file" || printf '%s\n' "$id" >>"$seen_file"
+  info "$id" >/dev/null 2>&1 || true   # so the picker can still show its tags
+
+  # Out of the downloads, favourites, history and the picker's recent links.
+  # Aether's copy inside the theme stays until the next wallpaper replaces it.
+  rm -f -- "$wall_dir"/wallhaven-"$id".* "$wall_dir"/Favorites/wallhaven-"$id".*
+  find "$hist_dir" -maxdepth 1 -name "*wallhaven-$id.*" -delete 2>/dev/null || true
+  find "$extras" -maxdepth 2 -type l -name "x00-recent-*wallhaven-$id.*" -delete 2>/dev/null || true
+  if [[ -f $hist_dir/.order ]]; then
+    grep -v -- "wallhaven-$id\." "$hist_dir/.order" >"$hist_dir/.order.tmp" || true
+    mv "$hist_dir/.order.tmp" "$hist_dir/.order"
+  fi
+
+  cur_id=$(id_of "$current")
+  if [[ $cur_id == "$id" ]]; then
+    mode=$(jq -r --arg id "$id" '.[$id].mode // "sfw"' "$cache_file")
+    [[ $mode =~ ^(sfw|nsfw|sketchy)$ ]] || mode=sfw
+    setsid -f "$HOME/.local/bin/x00-wall" "$mode" >/dev/null 2>&1 </dev/null 8>&-
+    echo replacing
+  else
+    echo disliked
+  fi
+}
+
+case "${1:-}" in
+  show) show "${2:-}" ;;
+  tag) tag_cmd "${2:-}" "${3:-}" "${4:-}" ;;
+  word) word_cmd "${2:-}" "${3:-}" ;;
+  user) user_cmd "${2:-}" "${3:-}" ;;
+  share)
+    [[ ${2:-} =~ ^[0-9]{1,2}$ && ${2} -le 50 ]] || { echo "x00-wall-tags: share 0-50" >&2; exit 1; }
+    edit_prefs --argjson s "$2" '.likeShare = $s'; echo "share $2" ;;
+  prefs) jq -c '.' "$prefs_file" ;;
+  excludes) excludes ;;
+  check) [[ ${2:-} =~ ^[a-z0-9]{4,12}$ ]] || exit 2; check "$2" ;;
+  pickfav) pickfav ;;
+  picked) picked "${2:-none}" ;;
+  dislike) dislike "${2:-}" ;;
+  remember) remember "${2:-}" "${3:-}" ;;
+  -h | --help | "") sed -n '2,45p' "$0" ;;
+  *) echo "x00-wall-tags: unknown command: $1" >&2; exit 1 ;;
+esac

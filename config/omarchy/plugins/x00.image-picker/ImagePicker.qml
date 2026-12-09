@@ -68,6 +68,19 @@ Item {
   property var favPaths: ({})
   property bool favEmptyHint: false
   property var x00SelectedHeart: null
+  // x00: wallhaven tags of the selected wallpaper, shown under the picker.
+  // Click a tag to block it (x00-wall stops picking wallpapers with it),
+  // click again to unblock; B lists every blocked tag. D dislikes the
+  // selected wallpaper: it never comes back (a new one comes if it was
+  // current), and its tags stay up so you can block the ones you mean.
+  readonly property string tagScript: Quickshell.env("HOME") + "/.local/bin/x00-wall-tags"
+  property var tagInfo: ({ id: null, tags: [] })
+  property bool tagsLoading: false
+  property bool blockedView: false
+  property var x00Prefs: null
+  property var dislikedPaths: ({})
+  property string x00Hint: ""
+  readonly property int x00TagAreaHeight: 150
   // Bound to the central [image-picker] section in shell.toml via Commons.Color.qml.
   // `dimColor` tints unselected slices and text outlines against the desktop
   // behind the picker; it intentionally tracks the foundational background,
@@ -82,8 +95,8 @@ Item {
   property int sliceHeight: 432
   property int sliceSpacing: -30
   property int skewOffset: 28
-  // x00: room for the Wallpapers | Favorites row.
-  property int bottomChromeHeight: (showLabels ? (filterable ? 104 : 74) : (filterable ? 60 : 30)) + (x00Backgrounds ? 56 : 0)
+  // x00: room for the Wallpapers | Favorites row and the tags under it.
+  property int bottomChromeHeight: (showLabels ? (filterable ? 104 : 74) : (filterable ? 60 : 30)) + (x00Backgrounds ? 64 + x00TagAreaHeight : 0)
   // Render only what fits on this display, plus one prefetch slice per side.
   readonly property int previewRadius: Math.max(1, Math.min(16, Math.ceil((panel.width - expandedWidth) / (2 * (sliceWidth + sliceSpacing))) + 1))
   onPreviewRadiusChanged: updateVisibleItems()
@@ -265,6 +278,7 @@ Item {
   function applySelected() {
     if (themeMode && (deleteThemeProc.running || awaitingDeleteRefresh)) return
     var path = currentPath()
+    if (x00Backgrounds && dislikedPaths[path]) { x00Say("Disliked: pick another one"); return } // x00
 
     if (themeMode) {
       themeMode = false
@@ -379,7 +393,12 @@ Item {
     favView = false
     favLoaded = false
     favEmptyHint = false
+    blockedView = false
+    x00Hint = ""
+    tagInfo = ({ id: null, tags: [] })
     Qt.callLater(root.refreshFavs)
+    Qt.callLater(root.refreshTags)
+    prefsProc.running = true
 
     imageDirs = nextImageDirs
     imageRows = nextImageRows
@@ -463,6 +482,170 @@ Item {
     }
   }
 
+  // x00: tags, creators, favourites and dislikes (x00-wall-tags).
+  function x00Say(text) {
+    x00Hint = text
+    x00HintTimer.restart()
+  }
+
+  function refreshTags() {
+    if (!x00Backgrounds || !opened) return
+    tagTimer.restart()
+  }
+
+  // One change at a time, through x00-wall-tags; then re-read the chips.
+  function x00Run(argv, said) {
+    if (tagEditProc.running) return
+    tagEditProc.said = said
+    tagEditProc.command = [tagScript].concat(argv)
+    tagEditProc.running = true
+  }
+
+  // Tag chip: left click blocks / unblocks, right click favours / unfavours,
+  // Shift+click or middle click blocks its keyword ("Rapi (Nikke)" -> every
+  // Nikke tag). A chip already blocked by a keyword clears that keyword.
+  function tagClicked(tag, button, modifiers) {
+    if (!tag) return
+    var id = String(tag.id), name = String(tag.name)
+    if (tag.state === "word") return x00Run(["word", "clear", tag.word], "Keyword unblocked: " + tag.word)
+    if (button === Qt.MiddleButton || (button === Qt.LeftButton && (modifiers & Qt.ShiftModifier)))
+      return x00Run(["tag", "word", id, name], "Keyword blocked from: " + name)
+    if (button === Qt.RightButton)
+      return tag.state === "liked" ? x00Run(["tag", "clear", id, name], "Not a favourite: " + name)
+                                   : x00Run(["tag", "like", id, name], "Favourite: " + name)
+    return tag.state === "blocked" ? x00Run(["tag", "clear", id, name], "Unblocked: " + name)
+                                   : x00Run(["tag", "block", id, name], "Blocked: " + name)
+  }
+
+  function userClicked(user, button) {
+    if (!user) return
+    var n = String(user.name)
+    if (button === Qt.RightButton)
+      return user.state === "liked" ? x00Run(["user", "clear", n], "Not a favourite: " + n)
+                                    : x00Run(["user", "like", n], "Favourite creator: " + n)
+    return user.state === "blocked" ? x00Run(["user", "clear", n], "Unblocked creator: " + n)
+                                    : x00Run(["user", "block", n], "Blocked creator: " + n)
+  }
+
+  // "My tags" chip: any click removes it from your list.
+  function prefClicked(chip) {
+    if (!chip) return
+    if (chip.kind === "word") x00Run(["word", "clear", chip.name], "Keyword unblocked: " + chip.name)
+    else if (chip.kind === "user") x00Run(["user", "clear", chip.name], "Removed: " + chip.name)
+    else x00Run(["tag", "clear", String(chip.id), chip.name], "Removed: " + chip.name)
+  }
+
+  function setBlockedView(on) {
+    blockedView = on
+    if (on) { prefsProc.running = false; prefsProc.running = true }
+  }
+
+  function dislikeSelected() {
+    var path = currentPath()
+    if (!x00Backgrounds || !path || dislikeProc.running) return
+    if (dislikedPaths[path]) { x00Say("Already disliked"); return }
+    if (!tagInfo.id) { x00Say("Only wallhaven wallpapers can be disliked"); return }
+    dislikeProc.path = path
+    dislikeProc.command = [tagScript, "dislike", path]
+    dislikeProc.running = true
+  }
+
+  // Chips for "My tags": blocked first, then favourites.
+  readonly property var prefChips: {
+    var p = x00Prefs, out = []
+    if (!p) return out
+    ;(p.blockWords || []).forEach(function(w) { out.push({ kind: "word", name: w, state: "word", label: w + "*" }) })
+    ;(p.blockUsers || []).forEach(function(u) { out.push({ kind: "user", name: u, state: "blocked", label: "\u{F0004} " + u }) })
+    ;(p.blockTags || []).forEach(function(t) { out.push({ kind: "tag", id: t.id, name: t.name, state: "blocked", label: t.name }) })
+    ;(p.likeUsers || []).forEach(function(u) { out.push({ kind: "user", name: u, state: "liked", label: "\u{F0004} " + u }) })
+    ;(p.likeTags || []).forEach(function(t) { out.push({ kind: "tag", id: t.id, name: t.name, state: "liked", label: t.name }) })
+    return out
+  }
+  readonly property int blockedCount: x00Prefs ? (x00Prefs.blockWords || []).length + (x00Prefs.blockUsers || []).length + (x00Prefs.blockTags || []).length : 0
+  readonly property int likedCount: x00Prefs ? (x00Prefs.likeUsers || []).length + (x00Prefs.likeTags || []).length : 0
+
+  Timer {
+    id: tagTimer
+    interval: 180
+    onTriggered: {
+      var path = root.currentPath()
+      if (!path) { root.tagInfo = ({ id: null, tags: [] }); return }
+      tagProc.running = false
+      tagProc.path = path
+      tagProc.command = [root.tagScript, "show", path]
+      root.tagsLoading = true
+      tagProc.running = true
+    }
+  }
+
+  Process {
+    id: tagProc
+    property string path: ""
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        root.tagsLoading = false
+        if (tagProc.path !== root.currentPath()) return
+        try {
+          var info = JSON.parse(String(text || "{}"))
+          if (!info || !Array.isArray(info.tags)) info = { id: null, tags: [] }
+          root.tagInfo = info
+          if (info.disliked) { var d = Object.assign({}, root.dislikedPaths); d[tagProc.path] = true; root.dislikedPaths = d }
+        } catch (e) {
+          root.tagInfo = ({ id: null, tags: [] })
+        }
+      }
+    }
+  }
+
+  Process {
+    id: tagEditProc
+    property string said: ""
+    onExited: function(code) {
+      if (code === 0) root.x00Say(said)
+      else root.x00Say("Couldn't change that")
+      prefsProc.running = false; prefsProc.running = true
+      root.refreshTags()
+    }
+  }
+
+  Process {
+    id: prefsProc
+    command: [root.tagScript, "prefs"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try { var p = JSON.parse(String(text || "{}")); root.x00Prefs = p && typeof p === "object" ? p : null }
+        catch (e) { root.x00Prefs = null }
+      }
+    }
+  }
+
+  Process {
+    id: dislikeProc
+    property string path: ""
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var result = String(text || "").trim()
+        if (result !== "disliked" && result !== "replacing") return
+        var d = Object.assign({}, root.dislikedPaths)
+        d[dislikeProc.path] = true
+        root.dislikedPaths = d
+        root.tagInfo = Object.assign({}, root.tagInfo, { disliked: true })
+        root.x00Say(result === "replacing"
+          ? "Disliked: a new wallpaper is on its way. Block any tags you don't want"
+          : "Disliked: it won't come back. Block any tags you don't want")
+      }
+    }
+  }
+
+  Timer {
+    id: x00HintTimer
+    interval: 3600
+    onTriggered: root.x00Hint = ""
+  }
+
   Timer {
     id: favHintTimer
     interval: 2600
@@ -506,6 +689,7 @@ Item {
   readonly property var matchingImageIndices: ImagePickerModel.matchingIndices(imageArray, filterText)
   onMatchingImageIndicesChanged: updateVisibleItems()
   onSelectedIndexChanged: {
+    refreshTags() // x00
     updateVisibleItems()
     introPrepareTimer.restart()
   }
@@ -1020,6 +1204,13 @@ Item {
             } else if (root.x00Backgrounds && !root.filterable && event.key === Qt.Key_F && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
               root.setFavView(!root.favView)
               event.accepted = true
+            } else if (root.x00Backgrounds && !root.filterable && event.key === Qt.Key_D && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+              // x00: D dislikes the selected wallpaper, T (or B) shows your tags.
+              root.dislikeSelected()
+              event.accepted = true
+            } else if (root.x00Backgrounds && !root.filterable && (event.key === Qt.Key_B || event.key === Qt.Key_T) && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+              root.setBlockedView(!root.blockedView)
+              event.accepted = true
             } else if (root.filterable && Util.editsFilter(event, root.filterText)) {
               root.updateFilter(Util.editedFilter(event, root.filterText))
               event.accepted = true
@@ -1217,38 +1408,66 @@ Item {
           }
         }
 
-        // x00: Wallpapers | Favorites, with the keys.
+        // x00: Wallpapers | Favorites | Dislike | My tags, the hint line, and
+        // the selected wallpaper's creator and tags (or your list, T).
         Column {
           visible: root.x00Backgrounds
           anchors.top: carousel.bottom
           anchors.topMargin: Style.space(18)
           anchors.horizontalCenter: carousel.horizontalCenter
-          spacing: Style.space(6)
+          spacing: Style.space(8)
 
           Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: Style.space(8)
 
             Repeater {
-              model: [{ label: "Wallpapers", fav: false }, { label: "\u2665 Favorites", fav: true }]
+              model: [
+                { key: "walls", icon: "\u{F02E9}", label: "Wallpapers" },
+                { key: "favs", icon: "\u{F02D1}", label: "Favorites" },
+                { key: "dislike", icon: "\u{F0512}", label: "Dislike" },
+                { key: "mine", icon: "\u{F04CE}", label: "My tags" }
+              ]
               delegate: Rectangle {
+                id: pill
                 required property var modelData
-                readonly property bool active: root.favView === modelData.fav
-                width: pillText.implicitWidth + Style.space(28)
-                height: pillText.implicitHeight + Style.space(12)
+                readonly property string key: modelData.key
+                readonly property bool active: key === "walls" ? !root.favView
+                  : key === "favs" ? root.favView
+                  : key === "dislike" ? !!root.dislikedPaths[root.currentPath()]
+                  : root.blockedView
+                readonly property color fill: key === "dislike" ? Commons.Color.urgent : root.selectedBorder
+                width: pillRow.implicitWidth + Style.space(28)
+                height: pillRow.implicitHeight + Style.space(12)
                 radius: height / 2
-                color: active ? root.selectedBorder : Util.alpha(root.dimColor, pillArea.containsMouse ? 0.85 : 0.6)
+                color: active ? fill : Util.alpha(root.dimColor, pillArea.containsMouse ? 0.85 : 0.6)
                 border.width: active ? 0 : 1
                 border.color: root.unselectedBorder
 
-                Text {
-                  id: pillText
+                Row {
+                  id: pillRow
                   anchors.centerIn: parent
-                  textFormat: Text.PlainText
-                  text: parent.modelData.label
-                  color: parent.active ? root.dimColor : root.foreground
-                  font.pixelSize: Style.font.subtitle
-                  font.weight: Font.DemiBold
+                  spacing: Style.space(7)
+                  Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: pill.key === "dislike" && pill.active ? "\u{F0511}" : pill.modelData.icon
+                    color: pill.active ? root.dimColor : root.foreground
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.subtitle
+                  }
+                  Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: pill.key === "dislike" && pill.active ? "Disliked"
+                      : pill.key === "mine" && (root.blockedCount + root.likedCount) > 0
+                        ? "My tags  " + root.blockedCount + " ⊘  " + root.likedCount + " ★"
+                        : pill.modelData.label
+                    color: pill.active ? root.dimColor : root.foreground
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.subtitle
+                    font.weight: Font.DemiBold
+                  }
                 }
 
                 MouseArea {
@@ -1257,7 +1476,12 @@ Item {
                   enabled: root.layoutSettled
                   hoverEnabled: true
                   cursorShape: Qt.PointingHandCursor
-                  onClicked: root.setFavView(parent.modelData.fav)
+                  onClicked: {
+                    if (pill.key === "walls") root.setFavView(false)
+                    else if (pill.key === "favs") root.setFavView(true)
+                    else if (pill.key === "dislike") root.dislikeSelected()
+                    else root.setBlockedView(!root.blockedView)
+                  }
                 }
               }
             }
@@ -1266,12 +1490,146 @@ Item {
           Text {
             anchors.horizontalCenter: parent.horizontalCenter
             textFormat: Text.PlainText
-            text: root.favEmptyHint ? "No favourites yet: click the heart (or press H)" : "H  heart    F  favourites"
+            text: root.favEmptyHint ? "No favourites yet: click the heart (or press H)"
+              : (root.x00Hint !== "" ? root.x00Hint
+              : "H heart     F favourites     D dislike     T my tags")
             color: root.foreground
-            opacity: root.favEmptyHint ? 1 : 0.7
+            opacity: root.favEmptyHint || root.x00Hint !== "" ? 1 : 0.75
             style: Text.Outline
             styleColor: Util.alpha(root.dimColor, 0.7)
+            font.family: Style.font.family
             font.pixelSize: Style.font.bodySmall
+          }
+
+          Item {
+            id: tagArea
+            width: Math.min(panel.width - Style.space(160), Style.space(1000))
+            height: root.x00TagAreaHeight
+            anchors.horizontalCenter: parent.horizontalCenter
+
+            // Each chip: { kind: user|tag|word, id, name, state, word, label }
+            readonly property var chips: {
+              if (root.blockedView) return root.prefChips
+              var out = []
+              var info = root.tagInfo || {}
+              if (info.uploader) out.push({ kind: "user", name: info.uploader.name, state: info.uploader.state || "", label: "\u{F0004} " + info.uploader.name })
+              ;(info.tags || []).forEach(function(t) {
+                out.push({ kind: "tag", id: t.id, name: t.name, state: t.state || "", word: t.word || "",
+                           label: t.state === "word" ? t.name + "  (" + t.word + "*)" : t.name })
+              })
+              return out
+            }
+
+            Rectangle {
+              anchors.fill: parent
+              radius: Style.space(12)
+              color: Util.alpha(root.dimColor, 0.55)
+              border.width: 1
+              border.color: Util.alpha(root.unselectedBorder, 0.6)
+            }
+
+            Text {
+              id: tagLegend
+              anchors.top: parent.top
+              anchors.topMargin: Style.space(8)
+              anchors.horizontalCenter: parent.horizontalCenter
+              textFormat: Text.PlainText
+              text: root.blockedView
+                ? "My tags: blocked (⊘, red) and favourites (★)  ·  click one to remove it"
+                : "Click: block   ·   Right-click: favourite ★   ·   Shift+click: block the keyword (every tag with it)"
+              color: root.foreground
+              opacity: 0.85
+              style: Text.Outline
+              styleColor: Util.alpha(root.dimColor, 0.7)
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+            }
+
+            Text {
+              anchors.centerIn: parent
+              visible: tagArea.chips.length === 0
+              textFormat: Text.PlainText
+              text: root.blockedView ? "Nothing blocked or favourited yet"
+                : (root.tagsLoading ? "Loading tags…"
+                : (root.tagInfo.error ? "Tags need the internet"
+                : (root.tagInfo.id ? "No tags on wallhaven for this one" : "Not from wallhaven: no tags")))
+              color: root.foreground
+              opacity: 0.6
+              font.family: Style.font.family
+              font.pixelSize: Style.font.bodySmall
+            }
+
+            Flickable {
+              id: tagScroll
+              anchors.top: tagLegend.bottom
+              anchors.topMargin: Style.space(8)
+              anchors.left: parent.left
+              anchors.right: parent.right
+              anchors.bottom: parent.bottom
+              anchors.leftMargin: Style.space(10)
+              anchors.rightMargin: Style.space(10)
+              anchors.bottomMargin: Style.space(10)
+              contentWidth: width
+              contentHeight: tagFlow.implicitHeight
+              clip: true
+              boundsBehavior: Flickable.StopAtBounds
+              interactive: contentHeight > height
+
+              WheelScroll { flickable: tagScroll }
+
+              Flow {
+                id: tagFlow
+                width: tagScroll.width
+                spacing: Style.space(6)
+
+                Repeater {
+                  model: tagArea.chips
+                  delegate: Rectangle {
+                    id: chip
+                    required property var modelData
+                    readonly property string st: modelData.state || ""
+                    readonly property bool isUser: modelData.kind === "user"
+                    width: chipText.implicitWidth + Style.space(20)
+                    height: chipText.implicitHeight + Style.space(8)
+                    radius: height / 2
+                    color: st === "blocked" ? Util.alpha(Commons.Color.urgent, chipArea.containsMouse ? 0.55 : 0.4)
+                      : st === "liked" ? Util.alpha(root.selectedBorder, chipArea.containsMouse ? 0.55 : 0.4)
+                      : Util.alpha(root.dimColor, chipArea.containsMouse ? 0.95 : 0.75)
+                    border.width: st === "word" || isUser ? 2 : 1
+                    border.color: st === "blocked" || st === "word" ? Commons.Color.urgent
+                      : st === "liked" ? root.selectedBorder : root.unselectedBorder
+
+                    Text {
+                      id: chipText
+                      anchors.centerIn: parent
+                      textFormat: Text.PlainText
+                      text: (chip.st === "blocked" || chip.st === "word" ? "⊘ " : chip.st === "liked" ? "★ " : "") + chip.modelData.label
+                      color: root.foreground
+                      opacity: chip.st === "blocked" || chip.st === "word" ? 0.85 : 1
+                      font.strikeout: chip.st === "blocked" || chip.st === "word"
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.bodySmall
+                      font.weight: chip.isUser ? Font.DemiBold : Font.Normal
+                    }
+
+                    MouseArea {
+                      id: chipArea
+                      anchors.fill: parent
+                      enabled: root.layoutSettled
+                      hoverEnabled: true
+                      acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                      cursorShape: Qt.PointingHandCursor
+                      onClicked: function(mouse) {
+                        var m = chip.modelData
+                        if (root.blockedView) root.prefClicked(m)
+                        else if (chip.isUser) root.userClicked(m, mouse.button)
+                        else root.tagClicked(m, mouse.button, mouse.modifiers)
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
 
