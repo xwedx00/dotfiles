@@ -177,11 +177,11 @@
   ],
   "dock": {
     "pinned": [
-      "folio",
       "foot",
       "chromium",
       "com.anthropic.Claude",
-      "spotify"
+      "spotify",
+      "org.kde.dolphin"
     ],
     "position": "bottom",
     "visibility": "off"

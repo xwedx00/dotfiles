@@ -1,0 +1,15 @@
+# x00: after every package transaction, put the x00 wordmark back into the
+# boot splash (omarchy-settings updates restore Omarchy's), rebuild the boot
+# images if it changed, and keep the Limine menu named x00 in the theme's
+# colours. Named zzz- so it runs after Omarchy's and Limine's own hooks.
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Target = *
+
+[Action]
+Description = x00: keeping the boot menu and splash branded x00...
+When = PostTransaction
+Exec = /usr/local/bin/x00-boot-brand

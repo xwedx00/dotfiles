@@ -1,0 +1,30 @@
+# Packages x00 adds on top of Omarchy. install.sh installs the missing ones:
+# repo packages with `omarchy pkg add`, ones marked "aur" with
+# `omarchy pkg aur add`. One per line; # starts a comment.
+aether                  # theme generator behind x00-wall
+spotify                 # the Spotify bar widget
+bottom                  # btm: system monitor (replaced btop/bashtop)
+fwupd                   # firmware updates in x00-update-all
+github-cli              # gh: GitHub from the terminal, git credentials
+visual-studio-code-bin  # VS Code, the default editor (omarchy default editor code)
+claude-desktop          # Claude desktop app
+hoptodesk-bin aur       # HopToDesk remote desktop (launcher entry in MANIFEST)
+
+# File manager: Dolphin, set up like Windows Explorer, and KDE's Save/Open
+# dialog for every app through the FileChooser portal (hyprland-portals.conf).
+dolphin
+dolphin-plugins         # git status, mount ISO, more context-menu actions
+kio-extras              # thumbnails, smb/sftp/mtp, archives as folders
+kio-admin               # "Open as administrator"
+ffmpegthumbs            # video thumbnails
+kdegraphics-thumbnailers  # PDF/PS/RAW thumbnails
+qt6-imageformats        # webp/avif/heif/tiff previews
+ark                     # extract/compress from the right-click menu
+7zip
+unrar
+krename                 # advanced bulk rename (F2 does simple ones)
+kde-cli-tools           # "Open with" and file properties
+breeze                  # widget style and cursors KDE apps expect
+breeze-icons
+archlinux-xdg-menu      # fills Dolphin's "Open with" list
+xdg-desktop-portal-kde  # the Save/Open dialog (pulls in plasma-workspace, unused)

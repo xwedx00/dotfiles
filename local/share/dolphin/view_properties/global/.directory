@@ -1,0 +1,12 @@
+[Dolphin]
+HeaderColumnWidths=420,170,150,110
+PreviewsShown=true
+SortFoldersFirst=true
+SortOrder=0
+SortRole=text
+ViewMode=1
+VisibleRoles=Details_text,Details_modificationtime,Details_type,Details_size
+Version=4
+
+[Settings]
+HiddenFilesShown=false
