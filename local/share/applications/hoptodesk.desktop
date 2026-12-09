@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=HopToDesk
+Comment=Remote desktop and screen sharing
+Exec=hoptodesk %u
+Icon=hoptodesk
+Terminal=false
+Categories=Network;RemoteAccess;
+StartupWMClass=hoptodesk
+MimeType=x-scheme-handler/hoptodesk;

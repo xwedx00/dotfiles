@@ -8,7 +8,9 @@
 #                          uninstalled-package cache, AUR build dirs, old mise
 #                          tool versions, journal older than 2 weeks, user
 #                          caches unused for 14 days (x00-cleanup-caches)
-#   4. reboot prompt       only if the kernel or a migration needs one
+#   4. boot branding       x00 logo in the boot splash + x00 Limine menu
+#                          (x00-boot-brand; the pacman hook does it too)
+#   5. reboot prompt       only if the kernel or a migration needs one
 #
 # Started once per login by x00-update-prompt; run it by hand any time.
 set -u
@@ -75,7 +77,17 @@ sudo journalctl --vacuum-time=2weeks 2>&1 | tail -1
 step "Clearing unused caches"
 "$HOME/.local/bin/x00-cleanup-caches"
 
-# 4. Reboot if the update needs one (Omarchy's own check and prompt).
+# 4. Boot branding: updates rebuild the boot images and the boot menu, and an
+#    Omarchy update puts its own logo back in the splash. The pacman hook
+#    already fixed it; this checks again (and covers a missing hook).
+step "Boot menu and splash: x00 logo and theme colours"
+if [[ -x /usr/local/bin/x00-boot-brand ]]; then
+  sudo /usr/local/bin/x00-boot-brand "$USER"
+else
+  note "x00-boot-brand isn't installed: run ~/dotfiles/system/install-system.sh"
+fi
+
+# 5. Reboot if the update needs one (Omarchy's own check and prompt).
 step "Reboot check"
 OMARCHY_UPDATE_UNATTENDED=0 omarchy-update-restart --reboot-only || true
 

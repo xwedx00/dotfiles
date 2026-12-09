@@ -1,0 +1,91 @@
+#!/bin/bash
+# x00-boot-brand: keep every boot screen saying x00, whatever updates do.
+# Runs as root, never asks for a password:
+#   - from the pacman hook zzz-x00-boot-brand.hook after every package
+#     transaction (kernels, firmware, Omarchy, Limine: anything that rebuilds
+#     the boot images or the boot menu),
+#   - at every shutdown and reboot (x00-boot-theme.service),
+#   - at the end of x00-update-all.
+#
+#   x00-boot-brand [--dry-run] [<user>]
+#
+# What it keeps right, changing only what differs:
+#   1. The boot splash and login screen wordmark (the disk-unlock screen):
+#      Omarchy draws "omarchy" from /usr/share/omarchy/default/splash/ui/
+#      Logo.qml, which every omarchy-settings update puts back. It installs
+#      the x00 wordmark (/usr/local/share/x00/splash-Logo.qml, same interface)
+#      over it, then rebuilds the boot images so the splash in them changes
+#      too. Safety: it only does this while Omarchy's splash still sets
+#      nothing on the logo but its size, place and colour; if a future
+#      Omarchy changes that, it leaves Omarchy's logo alone and says so.
+#   2. The Limine boot menu: "x00" name, theme colours (x00-boot-theme).
+# A log of every run: /var/log/x00-boot-brand.log
+set -uo pipefail
+
+dry=0
+[[ ${1:-} == --dry-run ]] && { dry=1; shift; }
+user=${1:-${X00_USER:-x00}}
+
+ui=/usr/share/omarchy/default/splash/ui
+logo=$ui/Logo.qml
+ours=/usr/local/share/x00/splash-Logo.qml
+log=/var/log/x00-boot-brand.log
+
+say() { echo "x00-boot-brand: $*"; (( dry )) || echo "$(date '+%F %T') $*" >>"$log"; }
+
+(( EUID == 0 )) || { echo "x00-boot-brand: run as root" >&2; exit 1; }
+
+# Does Omarchy's splash still use the logo the way ours expects? Every line
+# inside `Logo { ... }` in Splash.qml must set only id/anchors/size/colour.
+splash_compatible() {
+  python3 -I - "$ui/Splash.qml" <<'EOF'
+import re, sys
+src = open(sys.argv[1]).read()
+m = re.search(r'\n\s*Logo\s*\{(.*?)\n\s*\}', src, re.S)
+if not m:
+    sys.exit(1)
+ok = re.compile(r'^\s*(//.*|id:.*|anchors\.[a-zA-Z]+:.*|width:.*|height:.*|color:.*|visible:.*|opacity:.*|x:.*|y:.*|)$')
+for line in m.group(1).splitlines():
+    if not ok.match(line):
+        sys.exit(1)
+EOF
+}
+
+rebuild=0
+if [[ -f $logo && -f $ours ]]; then
+  if cmp -s "$ours" "$logo"; then
+    : # already x00
+  elif ! splash_compatible; then
+    say "Omarchy's splash changed how it uses its logo; left Omarchy's logo in place (update $ours)"
+  elif (( dry )); then
+    say "would install the x00 wordmark into the boot splash and rebuild the boot images"
+  else
+    cp -f "$logo" "$logo.omarchy"   # Omarchy's own, for reference
+    install -m 644 "$ours" "$logo"
+    say "installed the x00 wordmark into the boot splash"
+    rebuild=1
+  fi
+fi
+
+if (( rebuild )); then
+  if /usr/bin/omarchy-update-boot-splash >>"$log" 2>&1; then
+    say "rebuilt the boot images"
+  else
+    say "rebuilding the boot images failed (see $log)"
+  fi
+fi
+
+# The Limine menu: name and colours (also re-enrolls the config checksum).
+if [[ -x /usr/local/bin/x00-boot-theme ]]; then
+  if (( dry )); then
+    /usr/local/bin/x00-boot-theme --dry-run "$user"
+  else
+    /usr/local/bin/x00-boot-theme "$user" 2>&1 | while IFS= read -r l; do say "$l"; done
+  fi
+fi
+
+# Secure Boot (off on this machine today): keep anything changed signed.
+if (( ! dry )) && command -v sbctl >/dev/null && sbctl status 2>/dev/null | grep -qi 'secure boot:.*enabled'; then
+  sbctl sign-all -g >>"$log" 2>&1 || say "sbctl sign-all failed"
+fi
+exit 0

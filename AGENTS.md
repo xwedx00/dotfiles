@@ -30,7 +30,16 @@ Read it before editing anything.
 4. **Measure performance.** The shell must idle near 0% CPU. A bar visualizer
    once cost ~70% of a core and was removed. Measure with `/proc/<pid>/stat`
    deltas, not by eye.
-5. **Ask before anything outward-facing or destructive:** pushing this public
+5. **Everything goes into this repo, even the smallest change.** The owner
+   uses it as the documentation of the whole setup: handed this repo on a
+   new machine, an agent must rebuild it as it is now. A package added or
+   removed goes in `packages.add` / `packages.remove`; a file in `MANIFEST`;
+   a setting made by a command (`omarchy default`, `xdg-mime`, a toggle,
+   `git config`) as a step in `install.sh`; anything root in `system/`
+   (`install-system.sh`). After any change: `./capture.sh`, then check
+   nothing is left out (`git status`, and diff the live file against
+   `/usr/share/omarchy/config/` for files Omarchy seeded).
+6. **Ask before anything outward-facing or destructive:** pushing this public
    repo, uninstalling packages, deleting user files (prefer `gio trash`).
 
 ## Where things live (see `MANIFEST` for the full map)
@@ -51,6 +60,9 @@ Read it before editing anything.
 | `~/.config/omarchy/plugins/x00.notifications/` | Clone of the notification daemon (replaces `omarchy.notifications`). `durationFor` returns 5000 ms for every urgency; history is the queue (300 items, 7 days, `Store.js`). Extra IPC on target `notifications`: `forget <key>`, `forgetApp <app>`, `forgetAll`. Edits marked `x00:` |
 | `~/.config/omarchy/plugins/x00.notification-center/` | Bell after the clock (bar center) and its panel. Reads the queue from `~/.local/state/omarchy/notifications/history.json` and removes from it only through the daemon's `forget*` IPC. Saved, snoozed, last-seen and collapsed groups live in `~/.local/state/x00/notification-center.json`. A single timer re-posts due snoozes with `notify-send`. Pure helpers in `Model.js`; all text is `Text.PlainText` and commands are argv lists. IPC target `x00.notification-center`: `open`, `close`, `toggle`, `counts`, `save <key>`, `snoozeFor <key> <15m\|1h\|3h\|tonight\|tomorrow>` |
 | `~/.config/omarchy/plugins/x00.wallhaven/` | The Wallhaven app: a `panel` plugin whose `App.qml` owns a `FloatingWindow` (same contract as `omarchy.dev-gallery`: `open(payload)`, `close()`, `shell.hide(id)`). Summon: `omarchy-shell shell summon x00.wallhaven '{}'`; payload `{"page":"dry\|history\|hearted\|taste\|balance","run":true,"mode":"nsfw","words":"…"}` (useful for screenshots: there's no click tool). Launcher entry `~/.local/share/applications/x00-wallhaven.desktop`, key `Super+Alt+W`. All data via `x00-wall-tags` (`show`, `prefs`, `stats`, `history`, `favs`, `simulate`) and `x00-wall` (`X00_WALL_TRACE` dry runs, `wallhaven:<id>`). Edits need `omarchy restart shell`. |
+| `~/.config/dolphinrc`, `~/.local/share/dolphin/view_properties/global/.directory` | Dolphin (the file manager, replaces Folio) set up like Explorer: details view with Name/Modified/Type/Size, filter bar, full path, no menubar, archives browsable. Global view properties, so every folder starts the same; sorting by a header changes it for all |
+| `~/.config/xdg-desktop-portal/hyprland-portals.conf` | `FileChooser=kde;gtk`: every app's Save/Open dialog (Chromium and Electron use the portal by default, no flags) is KDE's KFileWidget. Restart with `systemctl --user restart xdg-desktop-portal`. Its window class is `org.freedesktop.impl.portal.desktop.kde` (float/size/transparency rules in `looknfeel.lua`) |
+| `~/.local/bin/x00-kde-theme` + `~/.config/omarchy/hooks/theme-set.d/20-x00-kde-theme` | On every theme change: copies Omarchy's `current/theme/qtengine.colors` (a KDE colour scheme) to `~/.local/share/color-schemes/Omarchy.colors`, writes its `[Colors:*]` into `~/.config/kdeglobals` (generated: don't track it), picks breeze/breeze-dark icons from the background, then signals `KGlobalSettings.notifyChange` so open Dolphin windows recolour |
 | `~/.config/omarchy/plugins/x00-menu-button/` | "x00" text button that opens the Omarchy menu |
 | `~/.config/x00/branding/make-x00-art.py` | Generates the x00 text art + logo PNG |
 | `~/.config/x00/idle.json` | Screen-off / sleep timers (0 = never) |
@@ -62,7 +74,8 @@ Read it before editing anything.
 | Script | Does |
 | --- | --- |
 | `x00-wall [sfw\|nsfw\|sketchy\|local\|<file>] [words]` | wallhaven image → `aether --generate` → `omarchy theme set` |
-| `x00-update-all` | One confirmation, then `omarchy update -y`, firmware, cleanup, reboot check |
+| `x00-update-all` | One confirmation, then `omarchy update -y`, firmware, cleanup, boot branding (`sudo x00-boot-brand`), reboot check |
+| `x00-kde-theme` | Omarchy theme → KDE colours/icons for Dolphin and the Save/Open dialog (theme-set hook) |
 | `x00-update-prompt` | Waits for network at login, opens one floating terminal running the above |
 | `x00-cleanup-caches [--dry-run]` | Deletes `~/.cache` files unused 14+ days (skips Spotify) |
 | `x00-smooth-mode on\|off\|toggle\|status` | Performance profile on battery + blur off; restores on off |
@@ -87,11 +100,26 @@ then every 60 s while open. Keep it that way; no animations in the bar.
 - fastfetch colours the x00 art from the terminal palette.
 - Omarchy recolours the boot splash, login screen and shutdown icon on every
   theme change itself (`omarchy-theme-set-splash`, passwordless for wheel).
+- The boot splash and login screen logo is ours too: Omarchy draws "omarchy"
+  from `/usr/share/omarchy/default/splash/ui/Logo.qml` (package
+  omarchy-settings; the splash is baked into the boot images by the
+  `omarchy-splash` mkinitcpio hook). `system/x00-boot-brand` (root) installs
+  `system/x00-splash-Logo.qml` (the x00 wordmark as a path from
+  `x00.pbm`, same `color`/size interface, centred, five accent bands) over it
+  and runs `omarchy-update-boot-splash` to rebuild the images. It refuses if
+  Omarchy's `Splash.qml` starts setting anything on `Logo {}` beyond
+  id/anchors/size/colour. It runs from `zzz-x00-boot-brand.hook` (pacman,
+  PostTransaction, every transaction: an omarchy-settings update restores
+  Omarchy's logo), from `x00-boot-theme.service` at shutdown, and from
+  x00-update-all; then it calls `x00-boot-theme`. Log:
+  `/var/log/x00-boot-brand.log`. Verified by reinstalling omarchy-settings.
+  Regenerate the QML if the x00 art changes: `system/make-splash-logo.py`
+  (reads `~/.config/x00/branding/x00.pbm`).
 - The Limine menu is ours: `system/x00-boot-theme` (→ /usr/local/bin, root)
   renames the "Omarchy" entry and header to x00 and copies the theme colours
   into /boot/limine.conf, then re-enrolls the config checksum
   (`limine-enroll-config`; restores the backup if that fails). It runs from
-  `x00-boot-theme.service` (ExecStop) at every shutdown/reboot.
+  `x00-boot-brand` (pacman hook, shutdown service, x00-update-all).
   `TARGET_OS_NAME="x00"` in /etc/default/limine keeps Limine's tools on the
   renamed entry. Check with `sudo x00-boot-theme --dry-run`. Install or
   update with `system/install-system.sh`.
@@ -167,6 +195,18 @@ quickshell log -i <instance> -t 300 | grep -iE 'x00|TypeError|ReferenceError'
 - **Third-party bar widgets get a facade `bar`,** not the real bar. No
   `barHidden` and no first-party services. Clone first-party plugins with
   `omarchy plugin clone <id>` rather than reaching into them.
+- **Reinstalling or updating `omarchy-settings` revokes temporary sudo**
+  (`05-omarchy-passwordless-revoke.hook`). Do root work first.
+- **`system/install-system.sh` must run as the user, not with sudo:** it
+  reads the user's theme. It refuses root.
+- **xdg-desktop-portal-kde pulls in plasma-workspace** (kwin etc., ~190 MiB).
+  None of it runs: its autostart entries are `OnlyShowIn=KDE`. Baloo
+  (Dolphin's file index) stays off, so search is a plain filename search.
+- **Dolphin under `uwsm-app` stays attached** to the calling shell; detach with
+  `setsid -f` when launching from a script.
+- **Dolphin's "Open with" list** needs a menu file:
+  `~/.config/menus/applications.menu` → `/etc/xdg/menus/arch-applications.menu`
+  (archlinux-xdg-menu) and `kbuildsycoca6`.
 - **Spotify runs natively on Wayland** via `~/.config/spotify-flags.conf`; its
   window class is lowercase `spotify`.
 

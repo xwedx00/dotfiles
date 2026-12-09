@@ -56,14 +56,15 @@
 | --------------- | ------------------------------------------------------------------ |
 | **Base**        | [Omarchy](https://omarchy.org) 4.6 on Arch Linux                   |
 | **WM**          | Hyprland 0.57, Lua config                                          |
-| **Bar / shell** | Omarchy shell (Quickshell) + seven custom plugins                  |
+| **Bar / shell** | Omarchy shell (Quickshell) + eight custom plugins                  |
 | **Theme**       | Generated from the wallpaper by [Aether](https://github.com/omacom/aether) |
 | **Wallpapers**  | [wallhaven](https://wallhaven.cc), one keypress away               |
 | **Terminal**    | foot                                                               |
 | **Browser**     | Chromium (ships with Omarchy)                                      |
 | **Editor**      | VS Code                                                            |
 | **Music**       | Spotify, native Wayland, controlled from the bar                   |
-| **Boot**        | Limine menu named x00 + Plymouth/SDDM, all in the theme's colours  |
+| **Files**       | Dolphin (Explorer-style) + KDE Save/Open dialogs in every app      |
+| **Boot**        | x00 logo on the boot splash and login screen, Limine menu named x00, all in the theme's colours |
 
 <br>
 
@@ -91,7 +92,11 @@
 
 **x00 everywhere.** About (fastfetch), screensaver and the bar's menu button. Generated from one script, so it stays consistent, and recoloured with every theme.
 
-**Lean.** No always-on animations: the shell idles at ~0% CPU. Preinstalled apps, web apps and their shortcuts removed.
+**A file manager like Explorer, only more.** Dolphin replaces Omarchy's Folio: a details view with Name, Date modified, Type and Size columns (click a header to sort, right-click it for more columns), tabs, split view (`F3`), a filter bar that narrows the folder as you type (`Ctrl+I`), search (`Ctrl+F`), breadcrumb path, Places sidebar with drives and recent folders, thumbnails and an information panel with previews, bulk rename (`F2` on several files; KRename for anything fancier), archives opened as folders and Extract/Compress in the right-click menu (Ark, 7-Zip, RAR), "Open as administrator", and a built-in terminal (`F4`). Every app's Save/Open dialog (Chromium, Claude, VS Code, GTK and Qt apps) is KDE's: the same places, breadcrumb, sortable details view, previews and filter. Both take the theme's colours on every theme change. `Super+E` opens it, as on Windows.
+
+**The boot says x00, always.** The disk-unlock splash and login screen show the x00 logo in the theme's accent instead of "omarchy", and the Limine menu is named x00 in the theme's colours. Updates that rebuild the boot images or restore Omarchy's logo can't undo it: a pacman hook puts it back after every update (no password), the shutdown service checks again, and so does the update window.
+
+**Lean.** No always-on animations: the shell idles at ~0% CPU. Preinstalled apps, web apps and their shortcuts removed (the list is [`packages.remove`](packages.remove)).
 
 <br>
 
@@ -124,7 +129,7 @@ Only the changes from stock Omarchy. `Super+K` shows the full list.
 
 | Keys | Action |
 | --- | --- |
-| `Super + E` | Files (Folio) |
+| `Super + E` / `Super + Shift + F` | Files (Dolphin) |
 | `Super + W` | Chromium (focus or launch) |
 | `Super + C` | Claude (focus or launch) |
 | `Super + L` | Lock |
@@ -153,7 +158,7 @@ cd ~/dotfiles
 ./install.sh
 ```
 
-The installer copies every file in [`MANIFEST`](MANIFEST) into place and backs up anything it replaces. It installs Aether and Spotify, enables the plugins and the timers, and offers the wallhaven key. Log out and back in once afterwards.
+The installer copies every file in [`MANIFEST`](MANIFEST) into place and backs up anything it replaces. It installs [`packages.add`](packages.add) (Dolphin and the KDE dialogs, Aether, Spotify, VS Code, bottom, HopToDesk…) and drops [`packages.remove`](packages.remove) (Folio, Neovim, LibreOffice, Obsidian…), removes the preinstalled web apps, sets VS Code as the editor and Dolphin as the file manager, applies the toggles (opaque windows, rounded corners, no screensaver), the font sizes and the git identity, enables the plugins and the timers, and offers the wallhaven key. Then it offers the root pieces (`system/install-system.sh`): the x00 boot splash logo and boot menu, kept after updates. Log out and back in once afterwards.
 
 Some bits are tuned to this laptop (HP EliteBook 830 G7): the `F17` key, display scale 1.25, and Smooth mode's Intel-specific notes. Adjust `config/hypr/` to taste.
 
@@ -168,12 +173,17 @@ dotfiles/
 ├── capture.sh            copy the live system back in (scrubs personal data)
 ├── AGENTS.md             guide for AI agents working on this setup
 ├── bin/                  x00-* helper scripts (→ ~/.local/bin)
-├── system/               root pieces: Limine menu name + colours at shutdown
+├── packages.add          packages installed on top of Omarchy
+├── packages.remove       Omarchy packages taken out
+├── system/               root pieces: x00 splash logo + Limine menu, pacman hook, shutdown service
 ├── config/
 │   ├── hypr/             Hyprland overrides (Lua)
 │   ├── omarchy/          shell.json, menu tweaks, branding, plugins/
 │   │   └── plugins/      x00-spotify · x00.power · x00.tray · x00-menu-button · x00.image-picker ·
-│   │                     x00.notifications · x00.notification-center
+│   │                     x00.notifications · x00.notification-center · x00.wallhaven
+│   │   └── hooks/        theme-set: recolour Dolphin and the KDE dialogs
+│   ├── xdg-desktop-portal/ Save/Open dialogs from KDE
+│   ├── dolphinrc         Dolphin, set up like Explorer
 │   ├── x00/              logo generator, idle timers
 │   ├── systemd/user/     cache cleanup, battery log and bar tint units
 │   ├── mise/             gh pinned

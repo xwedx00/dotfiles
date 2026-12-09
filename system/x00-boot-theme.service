@@ -1,5 +1,5 @@
 [Unit]
-Description=x00: colour the Limine boot menu from the current theme at shutdown
+Description=x00: brand the boot splash and Limine boot menu (x00 logo, theme colours) at shutdown
 # Stop runs while shutting down, before /boot and /home are unmounted.
 RequiresMountsFor=/boot /home
 After=local-fs.target
@@ -8,8 +8,9 @@ After=local-fs.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/bin/true
-ExecStop=/usr/local/bin/x00-boot-theme x00
-TimeoutStopSec=60
+ExecStop=/usr/local/bin/x00-boot-brand x00
+# Rebuilding the boot images after an Omarchy update can take a minute.
+TimeoutStopSec=300
 
 [Install]
 WantedBy=multi-user.target

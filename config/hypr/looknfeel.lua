@@ -5,6 +5,14 @@
 -- o.transparent_window("my-app")
 -- o.transparent_window("my-app", "0.9 0.85") -- Custom active/inactive opacity.
 
+-- x00: Dolphin and KDE's Save/Open dialog see the wallpaper through, as
+-- Omarchy's own file manager did. The dialog floats, centred, big enough for
+-- the details view.
+o.transparent_window("(org\\.kde\\.dolphin|org\\.freedesktop\\.impl\\.portal\\.desktop\\.kde)")
+o.window("org\\.freedesktop\\.impl\\.portal\\.desktop\\.kde", { float = true })
+o.window("org\\.freedesktop\\.impl\\.portal\\.desktop\\.kde", { center = true })
+o.window("org\\.freedesktop\\.impl\\.portal\\.desktop\\.kde", { size = { 1150, 720 } })
+
 -- https://wiki.hypr.land/Configuring/Basics/Variables/#general
 -- hl.config({
 --   general = {
