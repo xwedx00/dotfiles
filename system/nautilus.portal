@@ -1,0 +1,8 @@
+# x00: GNOME Files (Nautilus 47+) serves the FileChooser portal itself on
+# org.gnome.Nautilus (the GNOME portal only forwards to it, and refuses to run
+# outside GNOME Shell). Selected in ~/.config/xdg-desktop-portal/
+# hyprland-portals.conf as FileChooser=nautilus;gtk. Installed to
+# /usr/local/share/xdg-desktop-portal/portals/ by install-system.sh.
+[portal]
+DBusName=org.gnome.Nautilus
+Interfaces=org.freedesktop.impl.portal.FileChooser;

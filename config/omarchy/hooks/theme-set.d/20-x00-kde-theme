@@ -1,3 +1,0 @@
-#!/bin/bash
-# x00: recolour Dolphin and KDE's Save/Open dialog with the new theme.
-exec "$HOME/.local/bin/x00-kde-theme"

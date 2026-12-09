@@ -181,7 +181,7 @@
       "chromium",
       "com.anthropic.Claude",
       "spotify",
-      "org.kde.dolphin"
+      "org.gnome.Nautilus"
     ],
     "position": "bottom",
     "visibility": "off"

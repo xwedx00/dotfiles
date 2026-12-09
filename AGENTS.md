@@ -60,9 +60,9 @@ Read it before editing anything.
 | `~/.config/omarchy/plugins/x00.notifications/` | Clone of the notification daemon (replaces `omarchy.notifications`). `durationFor` returns 5000 ms for every urgency; history is the queue (300 items, 7 days, `Store.js`). Extra IPC on target `notifications`: `forget <key>`, `forgetApp <app>`, `forgetAll`. Edits marked `x00:` |
 | `~/.config/omarchy/plugins/x00.notification-center/` | Bell after the clock (bar center) and its panel. Reads the queue from `~/.local/state/omarchy/notifications/history.json` and removes from it only through the daemon's `forget*` IPC. Saved, snoozed, last-seen and collapsed groups live in `~/.local/state/x00/notification-center.json`. A single timer re-posts due snoozes with `notify-send`. Pure helpers in `Model.js`; all text is `Text.PlainText` and commands are argv lists. IPC target `x00.notification-center`: `open`, `close`, `toggle`, `counts`, `save <key>`, `snoozeFor <key> <15m\|1h\|3h\|tonight\|tomorrow>` |
 | `~/.config/omarchy/plugins/x00.wallhaven/` | The Wallhaven app: a `panel` plugin whose `App.qml` owns a `FloatingWindow` (same contract as `omarchy.dev-gallery`: `open(payload)`, `close()`, `shell.hide(id)`). Summon: `omarchy-shell shell summon x00.wallhaven '{}'`; payload `{"page":"dry\|history\|hearted\|taste\|balance","run":true,"mode":"nsfw","words":"…"}` (useful for screenshots: there's no click tool). Launcher entry `~/.local/share/applications/x00-wallhaven.desktop`, key `Super+Alt+W`. All data via `x00-wall-tags` (`show`, `prefs`, `stats`, `history`, `favs`, `simulate`) and `x00-wall` (`X00_WALL_TRACE` dry runs, `wallhaven:<id>`). Edits need `omarchy restart shell`. |
-| `~/.config/dolphinrc`, `~/.local/share/dolphin/view_properties/global/.directory` | Dolphin (the file manager, replaces Folio) set up like Explorer: details view with Name/Modified/Type/Size, filter bar, full path, no menubar, archives browsable. Global view properties, so every folder starts the same; sorting by a header changes it for all |
-| `~/.config/xdg-desktop-portal/hyprland-portals.conf` | `FileChooser=kde;gtk`: every app's Save/Open dialog (Chromium and Electron use the portal by default, no flags) is KDE's KFileWidget. Restart with `systemctl --user restart xdg-desktop-portal`. Its window class is `org.freedesktop.impl.portal.desktop.kde` (float/size/transparency rules in `looknfeel.lua`) |
-| `~/.local/bin/x00-kde-theme` + `~/.config/omarchy/hooks/theme-set.d/20-x00-kde-theme` | On every theme change: copies Omarchy's `current/theme/qtengine.colors` (a KDE colour scheme) to `~/.local/share/color-schemes/Omarchy.colors`, writes its `[Colors:*]` into `~/.config/kdeglobals` (generated: don't track it), picks breeze/breeze-dark icons from the background, then signals `KGlobalSettings.notifyChange` so open Dolphin windows recolour |
+| `~/.local/bin/x00-files-setup` | GNOME Files (Nautilus, replaces Folio) set up like Explorer, all gsettings: list view, columns Name/Date modified/Type/Size, expandable folders, detailed dates, Delete permanently; localsearch (its indexer, a hard dependency) masked with no folders and full-text search off; the GTK file-chooser list settings; `xdg-mime` default. Run by install.sh, safe to re-run |
+| `~/.config/xdg-desktop-portal/hyprland-portals.conf` + `system/nautilus.portal` | `FileChooser=nautilus;gtk`. Nautilus 47+ serves `org.freedesktop.impl.portal.FileChooser` itself on `org.gnome.Nautilus` (D-Bus activated); `xdg-desktop-portal-gnome` only forwards to it and refuses to run outside GNOME Shell ("Non-compatible display server, exposing settings only"), so it's not installed: `nautilus.portal` in `/usr/local/share/xdg-desktop-portal/portals/` (installed by install.sh, sudo) points the portal straight at Nautilus. Chromium and Electron use the portal by default. Restart with `systemctl --user restart xdg-desktop-portal`. Dialogs are class `org.gnome.Nautilus` like normal windows: they float by `initial_title` (a Files window opens as "Loading…", a dialog with its own title), rules in `looknfeel.lua` |
+| `~/.local/bin/x00-gtk-theme` + `~/.config/omarchy/hooks/theme-set.d/20-x00-gtk-theme` | On every theme change: writes `~/.config/gtk-4.0/gtk.css` (libadwaita 1.6+ CSS variables: accent, window/view/headerbar/sidebar/card/popover/dialog colours) from `colors.toml`; content on `background`, chrome on `dark_background`. Generated, so not tracked. GTK doesn't reload it in a running app, so it quits an idle Nautilus (no window open) so the next window/dialog starts recoloured |
 | `~/.config/omarchy/plugins/x00-menu-button/` | "x00" text button that opens the Omarchy menu |
 | `~/.config/x00/branding/make-x00-art.py` | Generates the x00 text art + logo PNG |
 | `~/.config/x00/idle.json` | Screen-off / sleep timers (0 = never) |
@@ -75,7 +75,8 @@ Read it before editing anything.
 | --- | --- |
 | `x00-wall [sfw\|nsfw\|sketchy\|local\|<file>] [words]` | wallhaven image → `aether --generate` → `omarchy theme set` |
 | `x00-update-all` | One confirmation, then `omarchy update -y`, firmware, cleanup, boot branding (`sudo x00-boot-brand`), reboot check |
-| `x00-kde-theme` | Omarchy theme → KDE colours/icons for Dolphin and the Save/Open dialog (theme-set hook) |
+| `x00-gtk-theme` | Omarchy theme → GTK4/libadwaita colours for GNOME Files and its dialogs (theme-set hook) |
+| `x00-files-setup` | GNOME Files settings and the masked indexer (install.sh) |
 | `x00-update-prompt` | Waits for network at login, opens one floating terminal running the above |
 | `x00-cleanup-caches [--dry-run]` | Deletes `~/.cache` files unused 14+ days (skips Spotify) |
 | `x00-smooth-mode on\|off\|toggle\|status` | Performance profile on battery + blur off; restores on off |
@@ -199,14 +200,15 @@ quickshell log -i <instance> -t 300 | grep -iE 'x00|TypeError|ReferenceError'
   (`05-omarchy-passwordless-revoke.hook`). Do root work first.
 - **`system/install-system.sh` must run as the user, not with sudo:** it
   reads the user's theme. It refuses root.
-- **xdg-desktop-portal-kde pulls in plasma-workspace** (kwin etc., ~190 MiB).
-  None of it runs: its autostart entries are `OnlyShowIn=KDE`. Baloo
-  (Dolphin's file index) stays off, so search is a plain filename search.
-- **Dolphin under `uwsm-app` stays attached** to the calling shell; detach with
-  `setsid -f` when launching from a script.
-- **Dolphin's "Open with" list** needs a menu file:
-  `~/.config/menus/applications.menu` → `/etc/xdg/menus/arch-applications.menu`
-  (archlinux-xdg-menu) and `kbuildsycoca6`.
+- **Dolphin was tried and dropped** (owner disliked its UI); KDE's portal
+  pulled in plasma-workspace (~190 packages). Don't bring it back.
+- **GNOME Files under `uwsm-app` stays attached** to the calling shell; detach
+  with `setsid -f` when launching from a script. `nautilus -q` quits the
+  background instance (closes its windows too: check `hyprctl clients` first).
+- **Testing the Save dialog:** call `org.freedesktop.portal.FileChooser.SaveFile`
+  over D-Bus from Python (Gio), holding the connection for the Response, as
+  `omarchy-file-select` does for OpenFile. Close it with
+  `hyprctl dispatch 'hl.dsp.window.close({ window = "title:…" })'`.
 - **Spotify runs natively on Wayland** via `~/.config/spotify-flags.conf`; its
   window class is lowercase `spotify`.
 
