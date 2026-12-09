@@ -1,0 +1,3 @@
+#!/bin/bash
+# x00: recolour GNOME Files and GTK4 dialogs with the new theme.
+exec "$HOME/.local/bin/x00-gtk-theme"

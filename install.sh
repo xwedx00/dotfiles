@@ -65,7 +65,6 @@ done
 
 say "Defaults and toggles"
 omarchy default editor code >/dev/null 2>&1 || true
-xdg-mime default org.kde.dolphin.desktop inode/directory
 toggles="$HOME/.local/state/omarchy/toggles"
 mkdir -p "$toggles/hypr"
 for t in window-opaque corners-rounded; do   # opaque windows, rounded corners
@@ -86,11 +85,10 @@ grep -q '^font_size' "$HOME/.config/kitty/kitty.conf" 2>/dev/null ||
 [[ -n $(git config --global user.email || true) ]] || git config --global user.email xwedx00@protonmail.com
 command -v gh >/dev/null && gh auth status >/dev/null 2>&1 && gh auth setup-git || true
 
-say "File manager: Dolphin + KDE Save/Open dialogs"
-mkdir -p "$HOME/.config/menus"
-ln -sf /etc/xdg/menus/arch-applications.menu "$HOME/.config/menus/applications.menu"
-kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
-"$HOME/.local/bin/x00-kde-theme"
+say "File manager: GNOME Files, also every app's Save/Open dialog"
+sudo install -Dm 644 system/nautilus.portal /usr/local/share/xdg-desktop-portal/portals/nautilus.portal
+"$HOME/.local/bin/x00-files-setup"
+"$HOME/.local/bin/x00-gtk-theme"
 systemctl --user restart xdg-desktop-portal >/dev/null 2>&1 || true
 
 say "Services and shell plugins"

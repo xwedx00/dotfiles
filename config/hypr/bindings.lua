@@ -53,11 +53,11 @@ for _, keys in ipairs({
   hl.unbind(keys)
 end
 
--- File manager: Dolphin (Explorer-style details view, tabs, split view,
--- filter bar) instead of Omarchy's Folio. Super+E as on Windows.
-o.bind("SUPER + E", "File manager", "uwsm-app -- dolphin")
-o.rebind("SUPER + SHIFT + F", "File manager", "uwsm-app -- dolphin")
-o.rebind("SUPER + ALT + SHIFT + F", "File manager (cwd)", "sh -c 'exec uwsm-app -- dolphin \"$(omarchy-cmd-terminal-cwd)\"'")
+-- File manager: GNOME Files (Nautilus, list view like Explorer), instead
+-- of Omarchy's Folio. Super+E as on Windows. Each press opens a new window.
+o.bind("SUPER + E", "File manager", "uwsm-app -- nautilus --new-window")
+o.rebind("SUPER + SHIFT + F", "File manager", "uwsm-app -- nautilus --new-window")
+o.rebind("SUPER + ALT + SHIFT + F", "File manager (cwd)", "sh -c 'exec uwsm-app -- nautilus --new-window \"$(omarchy-cmd-terminal-cwd)\"'")
 
 -- Super+W: Chromium, bringing an open window forward or starting it.
 -- Was "Close window"; Super+Q still closes windows.

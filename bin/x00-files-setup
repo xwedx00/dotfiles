@@ -1,0 +1,38 @@
+#!/bin/bash
+# x00-files-setup: GNOME Files (Nautilus) set up like Windows Explorer, lean.
+# Run once by install.sh; safe to re-run. All settings are gsettings (dconf).
+#   - list view everywhere: Name, Date modified, Type, Size; folders expand
+#     in place; full dates with time
+#   - "Delete permanently" and "Create link" in the right-click menu
+#   - no background file indexer: localsearch (a hard dependency of
+#     Nautilus) is masked and given no folders, and full-text search is off;
+#     search and type-to-filter still work (plain filename search)
+#   - every app's Save/Open dialog (GNOME portal = Nautilus's own view) starts
+#     in a list sorted folders-first, with size and type columns
+set -euo pipefail
+
+n=org.gnome.nautilus
+gsettings set $n.preferences default-folder-viewer 'list-view'
+gsettings set $n.preferences date-time-format 'detailed'
+gsettings set $n.preferences show-delete-permanently true
+gsettings set $n.preferences show-create-link true
+gsettings set $n.preferences fts-enabled false
+gsettings set $n.preferences recursive-search 'local-only'
+gsettings set $n.list-view default-visible-columns "['name', 'date_modified', 'type', 'size']"
+gsettings set $n.list-view default-column-order "['name', 'date_modified', 'type', 'size', 'owner', 'group', 'permissions', 'mime_type', 'where', 'date_modified_with_time', 'date_accessed', 'date_created', 'recency', 'starred']"
+gsettings set $n.list-view use-tree-view true
+
+for schema in org.gtk.gtk4.Settings.FileChooser org.gtk.Settings.FileChooser; do
+  gsettings set $schema view-type 'list' 2>/dev/null || true
+  gsettings set $schema sort-directories-first true 2>/dev/null || true
+  gsettings set $schema show-size-column true 2>/dev/null || true
+  gsettings set $schema show-type-column true 2>/dev/null || true
+done
+
+# The indexer: never started, nothing to index.
+systemctl --user mask localsearch-3.service localsearch-control-3.service \
+  localsearch-writeback-3.service >/dev/null 2>&1 || true
+gsettings set org.freedesktop.Tracker3.Miner.Files index-recursive-directories "[]" 2>/dev/null || true
+gsettings set org.freedesktop.Tracker3.Miner.Files index-single-directories "[]" 2>/dev/null || true
+
+xdg-mime default org.gnome.Nautilus.desktop inode/directory

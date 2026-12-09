@@ -10,21 +10,8 @@ visual-studio-code-bin  # VS Code, the default editor (omarchy default editor co
 claude-desktop          # Claude desktop app
 hoptodesk-bin aur       # HopToDesk remote desktop (launcher entry in MANIFEST)
 
-# File manager: Dolphin, set up like Windows Explorer, and KDE's Save/Open
-# dialog for every app through the FileChooser portal (hyprland-portals.conf).
-dolphin
-dolphin-plugins         # git status, mount ISO, more context-menu actions
-kio-extras              # thumbnails, smb/sftp/mtp, archives as folders
-kio-admin               # "Open as administrator"
-ffmpegthumbs            # video thumbnails
-kdegraphics-thumbnailers  # PDF/PS/RAW thumbnails
-qt6-imageformats        # webp/avif/heif/tiff previews
-ark                     # extract/compress from the right-click menu
-7zip
-unrar
-krename                 # advanced bulk rename (F2 does simple ones)
-kde-cli-tools           # "Open with" and file properties
-breeze                  # widget style and cursors KDE apps expect
-breeze-icons
-archlinux-xdg-menu      # fills Dolphin's "Open with" list
-xdg-desktop-portal-kde  # the Save/Open dialog (pulls in plasma-workspace, unused)
+# File manager: GNOME Files (Nautilus), lean: its file indexer (localsearch,
+# a hard dependency) is masked by x00-files-setup. It is also every app's
+# Save/Open dialog, through system/nautilus.portal.
+nautilus
+ffmpegthumbnailer       # video thumbnails

@@ -1,10 +1,12 @@
 # Packages x00 removes from a stock Omarchy install (install.sh runs
 # `omarchy pkg drop`, which skips any that aren't installed).
-folio                   # Omarchy's file manager -> Dolphin
-nautilus sushi          # older Omarchy file manager + its previewer
+folio                   # Omarchy's file manager -> GNOME Files
+sushi                   # Files' Space previewer (pulls in gjs)
 omarchy-nvim neovim     # VS Code is the editor
 pi-coding-agent         # the pi AI CLI
 btop bashtop            # bottom (btm) instead
 libreoffice-fresh obsidian pinta signed hype omawrite omacalc omacut monologue cliamp
 superwhisper-bin moonlight-qt evince imv ladybird-bin
 xpadneo linux-omarchy-xpadneo
+# Tried and replaced by GNOME Files (in case an older install has them):
+dolphin dolphin-plugins kio-extras kio-admin ffmpegthumbs kdegraphics-thumbnailers ark krename kde-cli-tools breeze archlinux-xdg-menu xdg-desktop-portal-kde xdg-desktop-portal-gnome

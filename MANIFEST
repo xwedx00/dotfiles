@@ -24,11 +24,9 @@ config/omarchy/plugins/x00.notification-center .config/omarchy/plugins/x00.notif
 config/omarchy/plugins/x00.wallhaven          .config/omarchy/plugins/x00.wallhaven
 local/share/applications/x00-wallhaven.desktop .local/share/applications/x00-wallhaven.desktop
 local/share/applications/hoptodesk.desktop    .local/share/applications/hoptodesk.desktop
-config/omarchy/hooks/theme-set.d/20-x00-kde-theme .config/omarchy/hooks/theme-set.d/20-x00-kde-theme
 
 config/xdg-desktop-portal/hyprland-portals.conf .config/xdg-desktop-portal/hyprland-portals.conf
-config/dolphinrc                              .config/dolphinrc
-local/share/dolphin/view_properties/global/.directory .local/share/dolphin/view_properties/global/.directory
+config/omarchy/hooks/theme-set.d/20-x00-gtk-theme .config/omarchy/hooks/theme-set.d/20-x00-gtk-theme
 
 config/x00/branding                           .config/x00/branding
 config/x00/idle.json                          .config/x00/idle.json
@@ -55,4 +53,5 @@ config/systemd/user/x00-bar-tint.path        .config/systemd/user/x00-bar-tint.p
 bin/x00-wall-history                          .local/bin/x00-wall-history
 bin/x00-wall-fav                              .local/bin/x00-wall-fav
 bin/x00-wall-tags                             .local/bin/x00-wall-tags
-bin/x00-kde-theme                             .local/bin/x00-kde-theme
+bin/x00-gtk-theme                             .local/bin/x00-gtk-theme
+bin/x00-files-setup                           .local/bin/x00-files-setup
