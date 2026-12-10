@@ -46,10 +46,11 @@ Read it before editing anything.
 
 | Live path | Purpose |
 | --- | --- |
-| `~/.config/hypr/hyprland.lua` | Render scheduling, Smooth mode blur hook, Chromium → workspace 2 |
+| `~/.config/hypr/hyprland.lua` | Loads Omarchy inside a `pcall`: if its files are missing (a reload mid-update), a few safe binds and `x00-hypr-recover` instead of Hyprland's emergency mode, whose `Super+M` quits the session. Check changes with `Hyprland --verify-config`. Render scheduling, Smooth mode blur hook, Chromium → workspace 2 |
 | `~/.config/hypr/bindings.lua` | Every shortcut change, commented with what it replaced |
 | `~/.config/hypr/input.lua` | Natural scrolling; Windows-style right click (`clickfinger_behavior = false`: bottom-right corner) |
-| `~/.config/hypr/autostart.lua` | Update prompt at login |
+| `~/.config/hypr/autostart.lua` | Update prompt at login; startup apps: Claude → 1, Chromium → 2, WhatsApp Web → 3, Spotify → 5 (test: `hyprctl eval 'x00_startup_apps()'`) |
+| `~/.config/claude-desktop-flags.conf` | `--password-store=gnome-libsecret`: without it Claude can't save its sign-in tokens on Hyprland and opens a half-drawn sign-in window at every start |
 | `~/.config/omarchy/shell.json` | Bar layout, idle (screensaver/lock), dock pins |
 | `~/.config/omarchy/extensions/omarchy-menu.jsonc` | Menu relabels/hides |
 | `~/.config/omarchy/branding/*.txt` | x00 art for About and the screensaver |
@@ -77,6 +78,8 @@ Read it before editing anything.
 | `x00-update-all` | One confirmation, then `omarchy update -y`, firmware, cleanup, boot branding (`sudo x00-boot-brand`), reboot check |
 | `x00-gtk-theme` | Omarchy theme → GTK4/libadwaita colours for GNOME Files and its dialogs (theme-set hook) |
 | `x00-files-setup` | GNOME Files settings and the masked indexer (install.sh) |
+| `x00-startup-apps` | Starts the four login apps (from `autostart.lua`); log in `$XDG_RUNTIME_DIR/x00-startup-apps.log` |
+| `x00-hypr-recover` | Reloads Hyprland until Omarchy's files are back (from `hyprland.lua`) |
 | `x00-update-prompt` | Waits for network at login, opens one floating terminal running the above |
 | `x00-cleanup-caches [--dry-run]` | Deletes `~/.cache` files unused 14+ days (skips Spotify) |
 | `x00-smooth-mode on\|off\|toggle\|status` | Performance profile on battery + blur off; restores on off |

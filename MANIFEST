@@ -34,6 +34,7 @@ config/systemd/user/x00-cleanup-caches.service .config/systemd/user/x00-cleanup-
 config/systemd/user/x00-cleanup-caches.timer  .config/systemd/user/x00-cleanup-caches.timer
 config/mise/config.toml                       .config/mise/config.toml
 config/spotify-flags.conf                     .config/spotify-flags.conf
+config/claude-desktop-flags.conf              .config/claude-desktop-flags.conf
 
 bin/x00-smooth-mode                           .local/bin/x00-smooth-mode
 bin/x00-screensaver-delay                     .local/bin/x00-screensaver-delay
@@ -41,6 +42,8 @@ bin/x00-idle-timers                           .local/bin/x00-idle-timers
 bin/x00-focus-last                            .local/bin/x00-focus-last
 bin/x00-update-all                            .local/bin/x00-update-all
 bin/x00-update-prompt                         .local/bin/x00-update-prompt
+bin/x00-startup-apps                          .local/bin/x00-startup-apps
+bin/x00-hypr-recover                          .local/bin/x00-hypr-recover
 bin/x00-cleanup-caches                        .local/bin/x00-cleanup-caches
 bin/x00-wall                                  .local/bin/x00-wall
 bin/x00-battery-log                           .local/bin/x00-battery-log

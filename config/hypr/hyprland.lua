@@ -1,7 +1,5 @@
 -- Learn how to configure Hyprland: https://wiki.hypr.land/Configuring/Start/
 
--- Omarchy's bootstrap keeps path setup out of this user config.
-dofile((os.getenv("OMARCHY_PATH") or "/usr/share/omarchy") .. "/default/hypr/bootstrap.lua")
 
 -- Disable all Omarchy default bindings. Add your own in hypr/bindings.lua.
 -- omarchy_default_bindings = false
@@ -10,8 +8,27 @@ dofile((os.getenv("OMARCHY_PATH") or "/usr/share/omarchy") .. "/default/hypr/boo
 -- keeping core window-manager bindings:
 -- omarchy_preinstalled_bindings = false
 
--- Load Omarchy defaults.
-require("default.hypr.omarchy")
+-- Load Omarchy: its bootstrap (path setup), then its defaults.
+--
+-- x00: an update replaces these files, and a reload at that moment (changing
+-- the wallpaper does one) finds them missing. Left alone, Hyprland then goes
+-- into emergency mode, where Super+M quits the session and kills the update.
+-- So keep a few safe binds instead, and x00-hypr-recover reloads once the
+-- files are back.
+local loaded, problem = pcall(function()
+  dofile((os.getenv("OMARCHY_PATH") or "/usr/share/omarchy") .. "/default/hypr/bootstrap.lua")
+  require("default.hypr.omarchy")
+end)
+
+if not loaded then
+  hl.bind("SUPER + RETURN", hl.dsp.exec_cmd("xdg-terminal-exec"))
+  hl.bind("SUPER + Q", hl.dsp.window.close())
+  for i = 1, 9 do
+    hl.bind("SUPER + " .. i, hl.dsp.focus({ workspace = tostring(i) }))
+  end
+  hl.exec_cmd((os.getenv("HOME") or "") .. "/.local/bin/x00-hypr-recover")
+  error("Omarchy's files are being updated. Nothing to do: this fixes itself. (" .. tostring(problem) .. ")")
+end
 
 -- Put your personal overrides in these files. They're loaded after Omarchy's
 -- defaults so package updates can improve the defaults without rewriting your
