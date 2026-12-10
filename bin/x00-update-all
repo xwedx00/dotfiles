@@ -42,6 +42,14 @@ if ! gum confirm --affirmative "Update everything" --negative "Not now" "Run all
   echo; note "Skipped. Run x00-update-all any time."; sleep 2; exit 0
 fi
 
+# 0. An update that was cut off (power loss, session crash) leaves pacman locked
+#    and maybe no boot image for a kernel it had just installed.
+if [[ -e /var/lib/pacman/db.lck ]] && ! sudo fuser -s /var/lib/pacman/db.lck && ! pgrep -x pacman >/dev/null; then
+  step "Repairing an update that was cut off"
+  sudo rm -f /var/lib/pacman/db.lck
+  sudo limine-mkinitcpio
+fi
+
 # 1. Omarchy's own full update (asks for your password once).
 step "System, AUR and Omarchy update"
 omarchy update -y

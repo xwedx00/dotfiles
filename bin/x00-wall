@@ -68,6 +68,11 @@ main() {
   [[ ${1:-} == dislike ]] && exec "$HOME/.local/bin/x00-wall-tags" dislike "${2:-}"
 
   if [[ ${X00_WALL_DRY:-0} != 1 ]]; then   # dry runs change nothing: no lock
+    # A theme change reloads Hyprland; mid-update that can hit missing files.
+    if pgrep -x pacman >/dev/null; then
+      notify "An update is running" "Change the wallpaper once it's done."
+      exit 0
+    fi
     exec 9>"${XDG_RUNTIME_DIR:-/tmp}/x00-wall.lock"
     flock -n 9 || { notify "Already changing the wallpaper…"; exit 0; }
   fi

@@ -1,0 +1,19 @@
+#!/bin/bash
+# Started by hyprland.lua when Omarchy's own Hyprland files fail to load,
+# which happens when the config reloads while an update is replacing them
+# (e.g. the wallpaper changes mid-update). Reloads until they load again:
+# for as long as pacman runs (at most 15 minutes), else three tries.
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/x00-hypr-recover.lock"
+flock -n 9 || exit 0
+
+bootstrap="${OMARCHY_PATH:-/usr/share/omarchy}/default/hypr/bootstrap.lua"
+tries=0
+for (( i = 0; i < 180; i++ )); do
+  sleep 5
+  pgrep -x pacman >/dev/null || (( ++tries <= 3 )) || exit 1
+  [[ -f $bootstrap ]] || continue
+  hyprctl reload >/dev/null 9>&-
+  sleep 1
+  # The rescue config has a handful of binds; the real one has far more.
+  (( $(hyprctl -j binds | jq length) > 60 )) && exit 0
+done

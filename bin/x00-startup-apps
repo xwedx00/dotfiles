@@ -1,0 +1,28 @@
+#!/bin/bash
+# At login: Claude, Chromium, WhatsApp Web and Spotify. Started from
+# ~/.config/hypr/autostart.lua, whose rules put each on its workspace
+# (1, 2, 3 and 5) without switching to it.
+log="${XDG_RUNTIME_DIR:-/tmp}/x00-startup-apps.log"
+exec >"$log" 2>&1
+
+start() { echo "start: $*"; setsid -f uwsm-app -- "$@"; }
+open() { hyprctl -j clients | jq -e --arg c "$1" 'any(.[]; .class | test($c))' >/dev/null; }
+
+open '^com\.anthropic\.Claude$' || start claude-desktop
+open '^chromium$' || start chromium
+
+# Chromium has to be up first: the web app is handed to the running browser.
+for (( i = 0; i < 60; i++ )); do open '^chromium$' && break; sleep 0.5; done
+
+# These two show an error page when they start without a connection.
+nm-online -q -t 45
+
+app=hnpfjngllnobngcgfapefoaidbinmjnm
+if ! open "^chrome-($app|web\\.whatsapp\\.com)"; then
+  if [[ -f ~/.local/share/applications/chrome-$app-Default.desktop ]]; then
+    start chromium --profile-directory=Default --app-id=$app
+  else   # not installed as an app on this machine: open the site as one
+    setsid -f omarchy-launch-webapp https://web.whatsapp.com
+  fi
+fi
+open '^[Ss]potify$' || start spotify
