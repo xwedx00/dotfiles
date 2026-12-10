@@ -30,6 +30,10 @@ if not loaded then
   error("Omarchy's files are being updated. Nothing to do: this fixes itself. (" .. tostring(problem) .. ")")
 end
 
+-- x00: Chromium always opens on workspace 2. Before hypr.autostart, whose login
+-- rule (same workspace, without switching to it) has to win.
+o.window("^(chromium)$", { workspace = "2" })
+
 -- Put your personal overrides in these files. They're loaded after Omarchy's
 -- defaults so package updates can improve the defaults without rewriting your
 -- ~/.config/hypr files.
@@ -44,9 +48,6 @@ require("default.hypr.toggles")
 
 -- Add any other personal Hyprland configuration below.
 -- o.window("qemu", { workspace = "5" })
-
--- x00: Chromium always opens on workspace 2.
-o.window("^(chromium)$", { workspace = "2" })
 
 -- x00: smoother frames on this laptop's Intel UHD (Comet Lake GT2) iGPU.
 hl.config({

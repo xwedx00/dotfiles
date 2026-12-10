@@ -49,7 +49,8 @@ Read it before editing anything.
 | `~/.config/hypr/hyprland.lua` | Loads Omarchy inside a `pcall`: if its files are missing (a reload mid-update), a few safe binds and `x00-hypr-recover` instead of Hyprland's emergency mode, whose `Super+M` quits the session. Check changes with `Hyprland --verify-config`. Render scheduling, Smooth mode blur hook, Chromium → workspace 2 |
 | `~/.config/hypr/bindings.lua` | Every shortcut change, commented with what it replaced |
 | `~/.config/hypr/input.lua` | Natural scrolling; Windows-style right click (`clickfinger_behavior = false`: bottom-right corner) |
-| `~/.config/hypr/autostart.lua` | Update prompt at login; startup apps: Claude → 1, Chromium → 2, WhatsApp Web → 3, Spotify → 5 (test: `hyprctl eval 'x00_startup_apps()'`) |
+| `~/.config/hypr/autostart.lua` | Update prompt at login; startup apps: Claude → 1, Chromium → 2, WhatsApp Web → 3, Spotify → 5. The rules are set on every config load because the titlebar plugin reloads the config right after login, which drops anything set in `hyprland.start` |
+| `~/.local/share/dbus-1/services/org.gnome.Nautilus.service` | Starts Files without portals of its own. Without it the login stalls 25 s: `xdg-desktop-portal` waits for Nautilus (file dialogs), which asks that same portal, and the shell waits for both, so its startup cover (the x00 logo) comes up late, over the open apps. Check: `systemd-analyze --user blame` |
 | `~/.config/claude-desktop-flags.conf` | `--password-store=gnome-libsecret`: without it Claude can't save its sign-in tokens on Hyprland and opens a half-drawn sign-in window at every start |
 | `~/.config/omarchy/shell.json` | Bar layout, idle (screensaver/lock), dock pins |
 | `~/.config/omarchy/extensions/omarchy-menu.jsonc` | Menu relabels/hides |
@@ -78,7 +79,8 @@ Read it before editing anything.
 | `x00-update-all` | One confirmation, then `omarchy update -y`, firmware, cleanup, boot branding (`sudo x00-boot-brand`), reboot check |
 | `x00-gtk-theme` | Omarchy theme → GTK4/libadwaita colours for GNOME Files and its dialogs (theme-set hook) |
 | `x00-files-setup` | GNOME Files settings and the masked indexer (install.sh) |
-| `x00-startup-apps` | Starts the four login apps (from `autostart.lua`); log in `$XDG_RUNTIME_DIR/x00-startup-apps.log` |
+| `x00-desktop-ready` | Waits until the bar and wallpaper are up and the startup cover is gone. Everything opened at login waits for it |
+| `x00-startup-apps` | Opens the four login apps one by one (from `autostart.lua`), after `x00-desktop-ready`; ends the login workspace rules by creating `x00-startup-done` in Hyprland's runtime dir. Log: `$XDG_RUNTIME_DIR/x00-startup-apps.log` |
 | `x00-hypr-recover` | Reloads Hyprland until Omarchy's files are back (from `hyprland.lua`) |
 | `x00-update-prompt` | Waits for network at login, opens one floating terminal running the above |
 | `x00-cleanup-caches [--dry-run]` | Deletes `~/.cache` files unused 14+ days (skips Spotify) |

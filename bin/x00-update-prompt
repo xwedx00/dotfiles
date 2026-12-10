@@ -6,7 +6,13 @@ exec 9>"${XDG_RUNTIME_DIR:-/tmp}/x00-update-prompt.lock"
 flock -n 9 || exit 0
 
 nm-online -q -t 180 || exit 0
-sleep 5  # let the desktop finish starting
+
+# After the desktop, then after the apps opened at login (x00-startup-apps).
+"$HOME/.local/bin/x00-desktop-ready"
+for (( i = 0; i < 120; i++ )); do
+  [[ -e $XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/x00-startup-done ]] && break
+  sleep 1
+done
 
 exec uwsm-app -- xdg-terminal-exec --app-id=org.omarchy.terminal --title="x00 update" \
   -e "$HOME/.local/bin/x00-update-all"

@@ -1,0 +1,13 @@
+#!/bin/bash
+# Waits until the desktop is on screen: the bar and wallpaper have loaded and
+# the startup cover (the x00 logo after login) has faded out. At most 60 s, or
+# the number of seconds given. Login programs wait for this, so nothing opens
+# on a bare screen or slows the desktop's own start.
+for (( i = 0; i < ${1:-60} * 5; i++ )); do
+  if [[ $(timeout 2 omarchy-shell shell desktopReady 2>/dev/null) == true ]] &&
+    ! pgrep -f '/shell/startup-cover\.qml' >/dev/null; then
+    exit 0
+  fi
+  sleep 0.2
+done
+exit 1

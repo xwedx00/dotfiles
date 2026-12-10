@@ -94,7 +94,7 @@
 
 **GNOME Files, without the bloat.** GNOME Files (Nautilus) replaces Omarchy's Folio, set up like Explorer: a list view with Name, Date modified, Type and Size columns (click a header to sort, newest first in one click; right-click it for more columns), folders that expand in place, full dates, tabs (`Ctrl+T`), type-to-filter and search (`Ctrl+F`), the path bar, thumbnails for images and videos, compress/extract, "Delete permanently". The bloat is gone: its file indexer (localsearch) never runs, so search is a plain, instant filename search, and full-text search is off. It is also every app's Save/Open dialog (Chromium, Claude, VS Code, GTK apps): the same view, floating at 1100×700. Files and every GTK4 window take the theme's colours on each theme change. `Super+E` opens it, as on Windows.
 
-**The apps are already open.** Logging in opens Claude on workspace 1, Chromium on 2, WhatsApp Web on 3 and Spotify on 5, without switching workspaces.
+**The apps are already open.** Once the desktop is on screen, logging in opens Claude on workspace 1, Chromium on 2, WhatsApp Web on 3 and Spotify on 5, without switching workspaces.
 
 **Updates can't take the desktop down.** If Hyprland reloads while an update is replacing its files, it keeps working with a few basic shortcuts and repairs itself. Wallpaper changes wait until the update is done, and the updater repairs a run that was cut off.
 

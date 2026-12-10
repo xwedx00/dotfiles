@@ -28,6 +28,7 @@ local/share/applications/hoptodesk.desktop    .local/share/applications/hoptodes
 config/xdg-desktop-portal/hyprland-portals.conf .config/xdg-desktop-portal/hyprland-portals.conf
 config/omarchy/hooks/theme-set.d/20-x00-gtk-theme .config/omarchy/hooks/theme-set.d/20-x00-gtk-theme
 
+local/share/dbus-1/services/org.gnome.Nautilus.service .local/share/dbus-1/services/org.gnome.Nautilus.service
 config/x00/branding                           .config/x00/branding
 config/x00/idle.json                          .config/x00/idle.json
 config/systemd/user/x00-cleanup-caches.service .config/systemd/user/x00-cleanup-caches.service
@@ -42,6 +43,7 @@ bin/x00-idle-timers                           .local/bin/x00-idle-timers
 bin/x00-focus-last                            .local/bin/x00-focus-last
 bin/x00-update-all                            .local/bin/x00-update-all
 bin/x00-update-prompt                         .local/bin/x00-update-prompt
+bin/x00-desktop-ready                         .local/bin/x00-desktop-ready
 bin/x00-startup-apps                          .local/bin/x00-startup-apps
 bin/x00-hypr-recover                          .local/bin/x00-hypr-recover
 bin/x00-cleanup-caches                        .local/bin/x00-cleanup-caches
