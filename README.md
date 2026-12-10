@@ -147,7 +147,7 @@ Only the changes from stock Omarchy. `Super+K` shows the full list.
 | `F17` | Spotify panel (twice: the app) |
 | Touchpad | Natural scrolling · bottom-right corner (or two-finger tap) right-clicks |
 
-Off: shortcuts for the preinstalled apps that aren't installed (Omacalc, Signal, Obsidian, Omawrite, 1Password, tmux, herdr) and the preinstalled web apps.
+Off: shortcuts for the preinstalled apps that aren't installed (Omacalc, Signal, Omawrite, 1Password, tmux, herdr) and the preinstalled web apps.
 
 <br>
 
@@ -162,7 +162,7 @@ cd ~/dotfiles
 ./install.sh
 ```
 
-The installer copies every file in [`MANIFEST`](MANIFEST) into place and backs up anything it replaces. It installs [`packages.add`](packages.add) (GNOME Files, Aether, Spotify, VS Code, bottom, HopToDesk…) and drops [`packages.remove`](packages.remove) (Folio, Neovim, LibreOffice, Obsidian…), removes the preinstalled web apps, sets VS Code as the editor and GNOME Files as the file manager and Save/Open dialog, applies the toggles (opaque windows, rounded corners, no screensaver), the font sizes and the git identity, enables the plugins and the timers, and offers the wallhaven key. Then it offers the root pieces (`system/install-system.sh`): the x00 boot splash logo and boot menu, kept after updates. Log out and back in once afterwards.
+The installer copies every file in [`MANIFEST`](MANIFEST) into place and backs up anything it replaces. It installs [`packages.add`](packages.add) (GNOME Files, Aether, Spotify, VS Code, Obsidian, bottom, HopToDesk…) and drops [`packages.remove`](packages.remove) (Folio, Neovim, LibreOffice…), removes the preinstalled web apps, sets VS Code as the editor and GNOME Files as the file manager and Save/Open dialog, applies the toggles (opaque windows, rounded corners, no screensaver), the font sizes and the git identity, enables the plugins and the timers, and offers the wallhaven key. Then it offers the root pieces (`system/install-system.sh`): the x00 boot splash logo and boot menu, kept after updates. Log out and back in once afterwards.
 
 Some bits are tuned to this laptop (HP EliteBook 830 G7): the `F17` key, display scale 1.25, and Smooth mode's Intel-specific notes. Adjust `config/hypr/` to taste.
 

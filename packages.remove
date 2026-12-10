@@ -5,7 +5,7 @@ sushi                   # Files' Space previewer (pulls in gjs)
 omarchy-nvim neovim     # VS Code is the editor
 pi-coding-agent         # the pi AI CLI
 btop bashtop            # bottom (btm) instead
-libreoffice-fresh obsidian pinta signed hype omawrite omacalc omacut monologue cliamp
+libreoffice-fresh pinta signed hype omawrite omacalc omacut monologue cliamp
 superwhisper-bin moonlight-qt evince imv ladybird-bin
 xpadneo linux-omarchy-xpadneo
 # Tried and replaced by GNOME Files (in case an older install has them):

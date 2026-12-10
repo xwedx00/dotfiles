@@ -39,7 +39,7 @@ o.bind("code:195", "Spotify panel (twice: open Spotify)", hl.dsp.global("x00spot
 -- preinstalls-removed marker goes away. Runs first so keys can be reused below.
 for _, keys in ipairs({
   "SUPER + SHIFT + Q", "XF86Calculator", "SUPER + SHIFT + ALT + M",
-  "SUPER + SHIFT + G", "SUPER + SHIFT + O", "SUPER + SHIFT + W",
+  "SUPER + SHIFT + G", "SUPER + SHIFT + W",
   "SUPER + SHIFT + SLASH",
   "SUPER + SHIFT + A", "SUPER + SHIFT + ALT + A",
   "SUPER + SHIFT + C", "SUPER + SHIFT + E", "SUPER + SHIFT + ALT + E",
@@ -65,6 +65,10 @@ o.rebind("SUPER + W", "Browser (Chromium)", { launch = "chromium", focus = "^chr
 
 -- Super+C: Claude desktop. Was "Universal copy"; Ctrl+C still copies.
 o.rebind("SUPER + C", "Claude", { launch = "claude-desktop", focus = "com.anthropic.Claude" })
+
+-- Super+Shift+O: Obsidian notes (Omarchy's own shortcut, kept off while its
+-- preinstalled apps count as removed).
+o.rebind("SUPER + SHIFT + O", "Obsidian", { launch = "obsidian", focus = "^md.obsidian.Obsidian$" })
 
 -- Super+Shift+Q: force-kill the focused window.
 o.bind("SUPER + SHIFT + Q", "Kill window", hl.dsp.window.kill())
