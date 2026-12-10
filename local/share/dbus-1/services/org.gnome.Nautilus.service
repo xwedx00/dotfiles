@@ -1,0 +1,6 @@
+# x00: overrides /usr/share/dbus-1/services. Starts GNOME Files without portals
+# of its own: xdg-desktop-portal starts it for the file dialogs and waits for
+# it, and Files asking that same portal back stalls the login for 25 seconds.
+[D-BUS Service]
+Name=org.gnome.Nautilus
+Exec=/usr/bin/env GDK_DEBUG=no-portals ADW_DISABLE_PORTAL=1 /usr/bin/nautilus --gapplication-service
