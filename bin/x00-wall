@@ -32,6 +32,7 @@
 # ~/.local/state/x00/wallhaven-seen and is skipped from then on. (Going back
 # on purpose still works through the double-click history picker.) Disliked
 # wallpapers go there too (x00-wall-tags dislike).
+# The same picture under another id is caught by its looks (x00-wall-looks).
 #
 # Your taste (x00-wall-tags, or click tags in the background picker):
 # blocked tags, keywords (e.g. "nikke" catches every Nikke character tag) and
@@ -162,6 +163,14 @@ fetch_wallhaven() {
             printf '%s\n' "$cand_id" >>"$seen_file"   # blocked tag/keyword/uploader: never again
             continue
           fi
+        fi
+        # The same picture under another id. Only its exit code 1 means that.
+        local looks=0 twin
+        twin=$("$HOME/.local/bin/x00-wall-looks" check "$cand_id" 2>/dev/null) || looks=$?
+        if (( looks == 1 )) && [[ -n $twin ]]; then
+          printf '%s\n' "$cand_id" >>"$seen_file"
+          trace '{step:"repeat", id:$i, of:$o}' --arg i "$cand_id" --arg o "$twin"
+          continue
         fi
         id=$cand_id url=$cand_url thumb=$cand_thumb
         return 0
