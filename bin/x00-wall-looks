@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""x00-wall-looks: does a wallhaven wallpaper look like one you've already had?
+
+  check <id>    exit 1 if it repeats a seen wallpaper (says which), else 0
+  scan          list the repeats among the wallpapers already seen
+
+wallhaven-seen only knows ids, and the same picture is often uploaded again
+under a new one. So this compares the pictures: each thumbnail becomes a
+difference hash (17x16 grey pixels; 256 bits saying whether each pixel is
+brighter than the next), and near-identical pictures have near-identical bits.
+
+Hashes are kept in ~/.local/state/x00/wallhaven-looks.json. Used by x00-wall.
+If a thumbnail can't be fetched the wallpaper counts as new.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.request
+
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "x00")
+LOOKS = os.path.join(STATE, "wallhaven-looks.json")
+SEEN = os.path.join(STATE, "wallhaven-seen")
+TAGS = os.path.join(STATE, "wallhaven-tags.json")
+BACKFILL = 12   # seen wallpapers without a hash to look up per run
+
+
+def load(path):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def look(wid):
+    """The 256-bit difference hash of a wallpaper's thumbnail, or None."""
+    url = f"https://th.wallhaven.cc/small/{wid[:2]}/{wid}.jpg"
+    try:
+        request = urllib.request.Request(url, headers={"User-Agent": "curl/8"})
+        with urllib.request.urlopen(request, timeout=10) as response:
+            image = response.read(2_000_000)
+        grey = subprocess.run(
+            ["magick", "jpeg:-", "-colorspace", "Gray", "-resize", "17x16!", "-depth", "8", "gray:-"],
+            input=image, capture_output=True, timeout=10, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if len(grey) != 17 * 16:
+        return None
+    bits = 0
+    for y in range(16):
+        for x in range(16):
+            bits = bits << 1 | (grey[y * 17 + x] > grey[y * 17 + x + 1])
+    return bits
+
+
+def is_repeat(distance, shared_tags, same_uploader):
+    """Should the new wallpaper count as a repeat of one already seen?
+
+    distance       bits that differ, 0-256: re-uploads 0-16, unrelated ~120
+    shared_tags    how much of their tags they share, 0.0-1.0
+                   (0.0 as well when the tags aren't known)
+    same_uploader  both posted by the same person
+    """
+    if distance <= 24:   # the same picture, re-uploaded or re-cropped slightly
+        return True
+    # TODO(human): look-alikes (variants and sets) that aren't the same picture
+    return False
+
+
+def repeat_of(wid, looks, tags, seen):
+    info = lambda i: (({t["id"] for t in tags.get(i, {}).get("tags", [])}), tags.get(i, {}).get("uploader"))
+    mine, uploader = info(wid)
+    for other in seen:
+        if other == wid or other not in looks or not looks[other]:
+            continue
+        theirs, poster = info(other)
+        distance = (int(looks[wid], 16) ^ int(looks[other], 16)).bit_count()
+        shared = len(mine & theirs) / len(mine | theirs) if mine and theirs else 0.0
+        if is_repeat(distance, shared, uploader is not None and uploader == poster):
+            return other
+    return None
+
+
+def main():
+    command = sys.argv[1] if len(sys.argv) > 1 else ""
+    if command not in ("check", "scan"):
+        print(__doc__)
+        return 2
+    looks, tags = load(LOOKS), load(TAGS)
+    with open(SEEN) as f:
+        seen = [line.strip() for line in f if re.fullmatch(r"[a-z0-9]{4,12}\n?", line)]
+    wanted = seen[::-1]   # newest first
+    missing = [i for i in wanted if i not in looks][:BACKFILL if command == "check" else None]
+    if command == "check":
+        wid = sys.argv[2] if len(sys.argv) > 2 else ""
+        if not re.fullmatch(r"[a-z0-9]{4,12}", wid):
+            return 2
+        if wid not in looks:
+            missing.insert(0, wid)
+    for i in missing:
+        bits = look(i)
+        if bits is not None:
+            looks[i] = f"{bits:064x}"
+    if missing:
+        with open(LOOKS + ".new", "w") as f:
+            json.dump(looks, f)
+        os.replace(LOOKS + ".new", LOOKS)
+
+    if command == "scan":
+        for n, i in enumerate(seen):
+            if i in looks and (other := repeat_of(i, looks, tags, seen[:n])):
+                print(f"{i} repeats {other}")
+        return 0
+    if wid in looks and (other := repeat_of(wid, looks, tags, seen)):
+        print(other)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
