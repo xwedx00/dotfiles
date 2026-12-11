@@ -65,8 +65,11 @@ def is_repeat(distance, shared_tags, same_uploader):
     """
     if distance <= 24:   # the same picture, re-uploaded or re-cropped slightly
         return True
-    # TODO(human): look-alikes (variants and sets) that aren't the same picture
-    return False
+    # Look-alikes: variants and sets. Strict (x00's choice): skipping too many
+    # is fine. Popular tags overlap by chance, so strangers need to share more.
+    if same_uploader:
+        return shared_tags >= 0.3
+    return shared_tags >= 0.45
 
 
 def repeat_of(wid, looks, tags, seen):
