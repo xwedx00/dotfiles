@@ -93,7 +93,7 @@ systemctl --user restart xdg-desktop-portal >/dev/null 2>&1 || true
 
 say "Services and shell plugins"
 systemctl --user daemon-reload
-systemctl --user enable --now x00-cleanup-caches.timer x00-battery-log.timer x00-bar-tint.path
+systemctl --user enable --now x00-cleanup-caches.timer x00-battery-log.timer x00-bar-tint.path x00-wall-sync.path
 export OMARCHY_SHELL_IPC_TIMEOUT=20s
 omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
 for id in x00.spotify x00.power x00.tray x00.menu-button x00.image-picker x00.notifications x00.notification-center x00.wallhaven; do

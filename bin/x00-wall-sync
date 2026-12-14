@@ -1,0 +1,100 @@
+#!/bin/bash
+# x00-wall-sync: send the heart list to the wallpapers web app's database.
+#
+#   x00-wall-sync              sync now
+#   x00-wall-sync --json FILE  also write the list as JSON (the app reads it in dev)
+#
+# A heart is a file in ~/Pictures/Wallhaven/Favorites (wallhaven-<id>.<ext>).
+# Only links and details go to the database, never the files: the wallhaven
+# page, the full image and thumbnail URLs, size, purity, colours, tags. They
+# come from wallhaven's API with your key (NSFW details need it), cached in
+# ~/.local/state/x00/wallhaven-meta.json so each wallpaper is asked once.
+#
+# The database is Neon; its connection string sits in ~/.config/x00/neon.env
+# (DATABASE_URL=..., mode 600, private). Without it, only the JSON is written.
+# Unhearted wallpapers are removed from the database, so it mirrors the list.
+# Runs on every change to the Favorites folder (x00-wall-sync.path).
+set -euo pipefail
+
+favs="$HOME/Pictures/Wallhaven/Favorites"
+key_file="$HOME/.config/x00/wallhaven.key"
+env_file="$HOME/.config/x00/neon.env"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/x00"
+meta="$state/wallhaven-meta.json"
+json_out=""
+[[ ${1:-} == --json ]] && json_out=${2:?x00-wall-sync: --json needs a file}
+mkdir -p "$state"
+[[ -s $meta ]] || echo '{}' >"$meta"
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/x00-wall-sync.lock"
+flock 9
+
+# The heart list: id and when it was hearted (the file's time).
+list=$(find "$favs" -maxdepth 1 -type f -name 'wallhaven-*' -printf '%f %T@\n' 2>/dev/null \
+  | sed -nE 's/^wallhaven-([a-z0-9]{4,12})\.[a-z]+ ([0-9]+).*/\1 \2/p' | sort -u -k1,1)
+
+# Details for hearts not looked up yet (wallhaven allows 45 requests a minute).
+key=$(tr -d '[:space:]' <"$key_file" 2>/dev/null || true)
+while read -r id _; do
+  [[ -n $id ]] || continue
+  jq -e --arg i "$id" 'has($i)' "$meta" >/dev/null && continue
+  if data=$(curl -fsS --max-time 20 ${key:+-H "X-API-Key: $key"} "https://wallhaven.cc/api/v1/w/$id"); then
+    jq --arg i "$id" --argjson d "$data" '.[$i] = ($d.data | {
+        page_url: .url, image_url: .path, thumb_url: .thumbs.large, thumb_small: .thumbs.small,
+        width: .dimension_x, height: .dimension_y, purity, category, colors,
+        tags: [.tags[]?.name], uploader: .uploader.username})' "$meta" >"$meta.new" && mv "$meta.new" "$meta"
+  else
+    echo "x00-wall-sync: no details for $id (removed from wallhaven, or offline)" >&2
+  fi
+  sleep 1.4
+done <<<"$list"
+
+# Hearts with details, newest first.
+hearts=$(jq -n --slurpfile m "$meta" --arg list "$list" '
+  [$list | split("\n")[] | select(length > 0) | split(" ") | {id: .[0], ts: (.[1] | tonumber)}
+   | . as $h | $m[0][$h.id] // empty
+   | {id: $h.id, hearted_at: ($h.ts | floor | todate)} + .]
+  | sort_by(.hearted_at) | reverse')
+[[ -n $json_out ]] && printf '%s\n' "$hearts" >"$json_out"
+
+[[ -r $env_file ]] || { echo "x00-wall-sync: $(jq length <<<"$hearts") hearts (no database set up yet)"; exit 0; }
+DATABASE_URL=$(sed -n 's/^DATABASE_URL=//p' "$env_file" | tr -d '"'"'")
+[[ $DATABASE_URL == postgres* ]] || { echo "x00-wall-sync: no DATABASE_URL in $env_file" >&2; exit 1; }
+
+psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v hearts="$hearts" <<'SQL'
+create table if not exists hearts (
+  id          text primary key,
+  page_url    text not null,
+  image_url   text not null,
+  thumb_url   text not null,
+  thumb_small text,
+  width       int,
+  height      int,
+  purity      text,
+  category    text,
+  colors      text[] not null default '{}',
+  tags        text[] not null default '{}',
+  uploader    text,
+  hearted_at  timestamptz not null,
+  synced_at   timestamptz not null default now()
+);
+begin;
+create temp table incoming on commit drop as
+  select * from jsonb_to_recordset(:'hearts'::jsonb) as h(
+    id text, page_url text, image_url text, thumb_url text, thumb_small text,
+    width int, height int, purity text, category text, colors text[], tags text[],
+    uploader text, hearted_at timestamptz);
+insert into hearts (id, page_url, image_url, thumb_url, thumb_small, width, height,
+                    purity, category, colors, tags, uploader, hearted_at, synced_at)
+  select id, page_url, image_url, thumb_url, thumb_small, width, height, purity, category,
+         coalesce(colors, '{}'), coalesce(tags, '{}'), uploader, hearted_at, now()
+  from incoming
+  on conflict (id) do update set
+    page_url = excluded.page_url, image_url = excluded.image_url,
+    thumb_url = excluded.thumb_url, thumb_small = excluded.thumb_small,
+    width = excluded.width, height = excluded.height, purity = excluded.purity,
+    category = excluded.category, colors = excluded.colors, tags = excluded.tags,
+    uploader = excluded.uploader, hearted_at = excluded.hearted_at, synced_at = now();
+delete from hearts where id not in (select id from incoming);
+commit;
+SQL
+echo "x00-wall-sync: $(jq length <<<"$hearts") hearts synced"
