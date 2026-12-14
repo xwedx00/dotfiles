@@ -57,6 +57,7 @@ config/systemd/user/x00-bar-tint.service     .config/systemd/user/x00-bar-tint.s
 config/systemd/user/x00-bar-tint.path        .config/systemd/user/x00-bar-tint.path
 bin/x00-wall-history                          .local/bin/x00-wall-history
 bin/x00-wall-fav                              .local/bin/x00-wall-fav
+bin/x00-wall-looks                            .local/bin/x00-wall-looks
 bin/x00-wall-tags                             .local/bin/x00-wall-tags
 bin/x00-gtk-theme                             .local/bin/x00-gtk-theme
 bin/x00-files-setup                           .local/bin/x00-files-setup
