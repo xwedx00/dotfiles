@@ -42,3 +42,8 @@ next-env.d.ts
 
 # heart list for local dev (x00-wall-sync --json .data/hearts.json)
 /.data
+
+# Cloudflare (OpenNext, wrangler)
+/.open-next
+/.wrangler
+.dev.vars*

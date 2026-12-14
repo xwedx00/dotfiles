@@ -1,11 +1,19 @@
+import { Suspense } from "react";
 import { Library } from "@/components/Library";
 import { getHearts } from "@/lib/hearts";
 
-// The 18+ notice (AgeGate in the layout) keeps this page out of the first
-// render on purpose, so nothing loads before consent; Next.js can't check it
-// for instant navigation, and doesn't need to.
-export const instant = false;
+// Fresh from Neon on every visit.
+export const dynamic = "force-dynamic";
 
-export default async function Home() {
+export default function Home() {
+  return (
+    <Suspense fallback={<Library hearts={null} />}>
+      <Hearts />
+    </Suspense>
+  );
+}
+
+// Read at request time (Neon), streamed in after the page shell.
+async function Hearts() {
   return <Library hearts={await getHearts()} />;
 }
