@@ -1,0 +1,59 @@
+.page {
+  padding: calc(var(--s6) + var(--safe-t)) max(var(--s4), env(safe-area-inset-right)) calc(var(--s8) + var(--safe-b)) max(var(--s4), env(safe-area-inset-left));
+  max-width: 1400px; margin: 0 auto;
+}
+.header { padding: var(--s4) var(--s1) var(--s5); }
+.header h1 { font: 700 2.125rem/1.2 var(--font-display); letter-spacing: 0.01em; margin: var(--s1) 0 var(--s1); }
+.eyebrow { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--accent); font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.sub { margin: 0; color: var(--label-2); font-size: 0.9375rem; }
+
+/* Two columns on phones (big enough to judge a wallpaper), more as it widens. */
+.grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 640px) { .grid { grid-template-columns: repeat(3, 1fr); gap: var(--s3); } }
+@media (min-width: 1024px) { .grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); } }
+
+.tile { position: relative; display: block; width: 100%; aspect-ratio: 3 / 2; border-radius: var(--r-m); overflow: hidden; transition: transform var(--t) var(--ease); }
+.tile img { width: 100%; height: 100%; object-fit: cover; }
+.tile:active { transform: scale(0.97); }
+@media (hover: hover) { .tile:hover { transform: scale(1.02); } }
+.res { position: absolute; right: 6px; bottom: 6px; padding: 2px 7px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; font-size: 0.6875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Viewer: content first; the controls float over it in clear glass. */
+.viewer { position: fixed; inset: 0; z-index: 40; overflow: hidden; touch-action: none; animation: fade var(--t) var(--ease); }
+@keyframes fade { from { opacity: 0; } }
+.blurred { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(40px) brightness(.5); transform: scale(1.2); pointer-events: none; }
+.stage { position: absolute; inset: 0; transition: transform var(--t) var(--ease); cursor: grab; user-select: none; -webkit-user-select: none; }
+.full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: object-fit 0s; }
+.fill { object-fit: cover; }
+.loading { opacity: 0; }
+.ready { opacity: 1; transition: opacity 0.35s var(--ease); }
+
+.topbar, .toolbar, .prev, .next { transition: opacity 0.25s var(--ease), transform 0.25s var(--ease); }
+.bare .topbar, .bare .toolbar, .bare .prev, .bare .next { opacity: 0; pointer-events: none; }
+.bare .topbar { transform: translateY(-8px); }
+.bare .toolbar { transform: translate(-50%, 8px); }
+
+.topbar {
+  position: absolute; top: calc(var(--s3) + var(--safe-t)); left: var(--s3); right: var(--s3);
+  display: flex; justify-content: space-between; align-items: center; gap: var(--s2);
+}
+.meta { padding: 9px 14px; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dim { opacity: 0.75; }
+@media (max-width: 360px) { .dim { display: none; } }
+.icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #fff; flex: none; }
+.pill { min-width: 60px; height: 44px; padding: 0 var(--s4); border-radius: 999px; font-size: 0.875rem; font-weight: 600; color: #fff; }
+
+/* Arrows only where there's a pointer to aim with; phones swipe. */
+.prev, .next { position: absolute; top: 50%; translate: 0 -50%; display: none; }
+.prev { left: var(--s3); }
+.next { right: var(--s3); }
+@media (hover: hover) and (pointer: fine) { .prev, .next { display: grid; } }
+
+.toolbar {
+  position: absolute; bottom: calc(var(--s5) + var(--safe-b)); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: var(--s1); padding: 6px; border-radius: 999px;
+}
+.primary {
+  display: inline-flex; align-items: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s5) 0 var(--s4);
+  border-radius: 999px; background: var(--accent-fill); color: #fff; font-weight: 600; font-size: 0.9375rem; white-space: nowrap;
+}
