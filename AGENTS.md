@@ -77,6 +77,7 @@ Read it before editing anything.
 | --- | --- |
 | `x00-wall [sfw\|nsfw\|sketchy\|local\|<file>] [words]` | wallhaven image → `aether --generate` → `omarchy theme set` |
 | `x00-wall-looks check <id>` / `scan` | Catches the same picture re-uploaded under another wallhaven id: compares 256-bit difference hashes of thumbnails (cache `~/.local/state/x00/wallhaven-looks.json`, private). The rule is `is_repeat()` |
+| `x00-claude-update` / `check` | Installs Claude Desktop from Anthropic's own Linux release when Omarchy's package lags behind. Verifies Release.gpg against the pinned key (fingerprint `31DD…CACE`), then Packages, then the .deb; builds a pacman package from `~/.local/share/x00/claude-desktop/PKGBUILD` with pkgrel 0.1, so Omarchy's build of the same version replaces it. Step 1b of `x00-update-all`; `X00_CLAUDE_REINSTALL=1` rebuilds |
 | `x00-update-all` | One confirmation, then `omarchy update -y`, firmware, cleanup, boot branding (`sudo x00-boot-brand`), reboot check |
 | `x00-gtk-theme` | Omarchy theme → GTK4/libadwaita colours for GNOME Files and its dialogs (theme-set hook) |
 | `x00-files-setup` | GNOME Files settings and the masked indexer (install.sh) |

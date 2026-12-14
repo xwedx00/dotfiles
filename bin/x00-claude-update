@@ -1,0 +1,62 @@
+#!/bin/bash
+# x00-claude-update: install Claude Desktop from Anthropic's own Linux release
+# when it is newer than the installed one. Omarchy repackages each release, but
+# a day or more later, and Claude says "update available" in the meantime.
+#
+#   x00-claude-update          build and install the newer release, if there is one
+#   x00-claude-update check    print the newer version (exit 0), or nothing (exit 1)
+#   X00_CLAUDE_REINSTALL=1     rebuild and reinstall even when up to date
+#
+# Every download is checked: Release is signed with Anthropic's key (pinned by
+# fingerprint), Release gives Packages' checksum, Packages gives the .deb's.
+# The .deb becomes a pacman package (PKGBUILD beside the key), so pacman still
+# owns every file, and Omarchy's build of a later version replaces it as usual.
+set -euo pipefail
+
+repo=https://downloads.claude.ai/claude-desktop/apt/stable
+fingerprint=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
+share=$HOME/.local/share/x00/claude-desktop
+work=$(mktemp -d "${TMPDIR:-/tmp}/x00-claude.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+
+get() { curl -fsSL --max-time "${2:-30}" --retry 2 -o "$(basename "$1")" "$repo/$1"; }
+
+# The signed index.
+gpg --batch --quiet --homedir "$work" --dearmor -o key.gpg <"$share/anthropic-release-key.asc"
+get dists/stable/Release
+get dists/stable/Release.gpg
+gpgv --status-fd 1 --keyring ./key.gpg Release.gpg Release 2>/dev/null | grep -q "VALIDSIG $fingerprint " \
+  || { echo "x00-claude-update: Release is not signed by Anthropic's key" >&2; exit 2; }
+get dists/stable/main/binary-amd64/Packages
+want=$(awk '$3 == "main/binary-amd64/Packages" && length($1) == 64 {print $1}' Release)
+[[ $(sha256sum Packages | cut -d' ' -f1) == "$want" ]] \
+  || { echo "x00-claude-update: Packages doesn't match the signed Release" >&2; exit 2; }
+
+# The newest release and what's installed.
+newest=$(sed -n 's/^Version: //p' Packages | sort -V | tail -1)
+[[ $newest =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "x00-claude-update: no version in Packages" >&2; exit 2; }
+installed=$(pacman -Q claude-desktop 2>/dev/null | awk '{sub(/-[^-]*$/, "", $2); print $2}')
+if [[ -n $installed && -z ${X00_CLAUDE_REINSTALL:-} ]] && (( $(vercmp "$newest" "$installed") <= 0 )); then
+  [[ ${1:-} == check ]] && exit 1
+  echo "Claude Desktop $installed is the newest."
+  exit 0
+fi
+if [[ ${1:-} == check ]]; then echo "$newest"; exit 0; fi
+
+# Download, check, package, install.
+entry=$(awk -v RS= -v v="$newest" '$0 ~ "\nVersion: " v "\n"' Packages)
+file=$(sed -n 's/^Filename: //p' <<<"$entry")
+sum=$(sed -n 's/^SHA256: //p' <<<"$entry")
+[[ $file =~ ^pool/[A-Za-z0-9/._+-]+\.deb$ && $sum =~ ^[0-9a-f]{64}$ ]] \
+  || { echo "x00-claude-update: bad Packages entry for $newest" >&2; exit 2; }
+echo "Downloading Claude Desktop $newest (installed: ${installed:-none})…"
+get "$file" 900
+[[ $(sha256sum "${file##*/}" | cut -d' ' -f1) == "$sum" ]] \
+  || { echo "x00-claude-update: the download doesn't match the signed index" >&2; exit 2; }
+
+cp "$share/PKGBUILD" "$share/launcher.sh" .
+sed -i "s/^pkgver=.*/pkgver=$newest/; 1i _deb=$work/${file##*/}" PKGBUILD
+PKGDEST=$work makepkg --nodeps --noconfirm --clean >/dev/null
+sudo pacman -U --noconfirm "$work"/claude-desktop-"$newest"-*.pkg.tar.*
+echo "Claude Desktop $newest installed. Restart Claude to use it."
