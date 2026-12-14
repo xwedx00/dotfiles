@@ -66,6 +66,10 @@ o.rebind("SUPER + W", "Browser (Chromium)", { launch = "chromium", focus = "^chr
 -- Super+C: Claude desktop. Was "Universal copy"; Ctrl+C still copies.
 o.rebind("SUPER + C", "Claude", { launch = "claude-desktop", focus = "com.anthropic.Claude" })
 
+-- Super+Shift+T: bottom (btm), the system monitor. Omarchy opens btop here,
+-- which x00 replaced.
+o.rebind("SUPER + SHIFT + T", "Activity (bottom)", { tui = "btm" })
+
 -- Super+Shift+O: Obsidian notes (Omarchy's own shortcut, kept off while its
 -- preinstalled apps count as removed).
 o.rebind("SUPER + SHIFT + O", "Obsidian", { launch = "obsidian", focus = "^md.obsidian.Obsidian$" })
