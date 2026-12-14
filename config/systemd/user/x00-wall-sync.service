@@ -1,0 +1,9 @@
+[Unit]
+Description=Send the wallpaper heart list to the web app's database
+After=network-online.target
+
+[Service]
+Type=oneshot
+# A heart often lands in a burst (file written, then renamed): wait it out.
+ExecStartPre=/usr/bin/sleep 3
+ExecStart=%h/.local/bin/x00-wall-sync

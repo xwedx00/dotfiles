@@ -1,0 +1,10 @@
+[Unit]
+Description=Sync the wallpaper heart list when it changes
+
+[Path]
+# Hearting or unhearting adds or removes a file here.
+PathChanged=%h/Pictures/Wallhaven/Favorites
+MakeDirectory=yes
+
+[Install]
+WantedBy=default.target

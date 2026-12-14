@@ -62,6 +62,9 @@ bin/x00-claude-update                         .local/bin/x00-claude-update
 local/share/x00/claude-desktop/PKGBUILD .local/share/x00/claude-desktop/PKGBUILD
 local/share/x00/claude-desktop/launcher.sh .local/share/x00/claude-desktop/launcher.sh
 local/share/x00/claude-desktop/anthropic-release-key.asc .local/share/x00/claude-desktop/anthropic-release-key.asc
+bin/x00-wall-sync                             .local/bin/x00-wall-sync
+config/systemd/user/x00-wall-sync.path        .config/systemd/user/x00-wall-sync.path
+config/systemd/user/x00-wall-sync.service     .config/systemd/user/x00-wall-sync.service
 bin/x00-wall-tags                             .local/bin/x00-wall-tags
 bin/x00-gtk-theme                             .local/bin/x00-gtk-theme
 bin/x00-files-setup                           .local/bin/x00-files-setup

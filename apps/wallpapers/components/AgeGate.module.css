@@ -1,0 +1,27 @@
+.blank { min-height: 100dvh; }
+.gate {
+  min-height: 100dvh; display: grid; place-items: center; padding: var(--s5);
+  background:
+    radial-gradient(60% 50% at 30% 20%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 70%),
+    radial-gradient(50% 40% at 80% 80%, rgba(255, 159, 10, 0.22), transparent 70%),
+    var(--bg);
+}
+.card {
+  width: min(100%, 380px); text-align: center; padding: var(--s8) var(--s6) var(--s6);
+  background: var(--bg-elevated); border-radius: var(--r-l);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+}
+.badge {
+  display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 18px;
+  background: var(--accent-fill); color: #fff; margin-bottom: var(--s4);
+}
+.card h1 { font: 700 1.375rem/1.25 var(--font-display); margin: 0 0 var(--s2); }
+.card p { margin: 0 0 var(--s6); color: var(--label-2); font-size: 0.9375rem; line-height: 1.4; }
+.primary {
+  display: block; width: 100%; min-height: 50px; border-radius: var(--r-m);
+  background: var(--accent-fill); color: #fff; font-weight: 600;
+}
+.secondary {
+  display: grid; place-items: center; min-height: 44px; margin-top: var(--s2);
+  color: var(--label-2); font-size: 0.9375rem;
+}
