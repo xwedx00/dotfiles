@@ -1,0 +1,30 @@
+# Claude Desktop from Anthropic's own Linux release, for when it is newer than
+# Omarchy's package. Built by x00-claude-update, which sets pkgver and _deb.
+# pkgrel 0.1 sorts below Omarchy's -1, so Omarchy's build of the same version
+# takes over again at the next update.
+pkgname=claude-desktop
+pkgver=0
+pkgrel=0.1
+pkgdesc="Claude Desktop (Anthropic's release, packaged by x00-claude-update)"
+arch=(x86_64)
+url="https://claude.ai"
+license=(LicenseRef-Anthropic)
+depends=(alsa-lib at-spi2-core bash gcc-libs glibc gtk3 libdrm libnotify libsecret
+         libxcb libxtst mesa nss util-linux-libs xdg-desktop-portal xdg-utils)
+optdepends=('gnome-keyring: store credentials in a system keyring')
+options=(!strip !debug)
+source=("$_deb" launcher.sh)
+noextract=("${_deb##*/}")
+sha256sums=(SKIP SKIP)   # x00-claude-update checks the .deb against Anthropic's signed index
+
+package() {
+  bsdtar -xOf "${_deb##*/}" 'data.tar*' | bsdtar -xpf - -C "$pkgdir" ./usr/lib ./usr/share/applications ./usr/share/icons ./usr/share/pixmaps
+  install -Dm755 launcher.sh "$pkgdir/usr/bin/claude-desktop"
+  # The same links Omarchy's package carries, for the Cowork VM.
+  install -d "$pkgdir/usr/libexec" "$pkgdir/usr/share/edk2"
+  ln -s ../lib/virtiofsd "$pkgdir/usr/libexec/virtiofsd"
+  ln -s x64/OVMF_CODE.4m.fd "$pkgdir/usr/share/edk2/OVMF_CODE_4M.fd"
+  ln -s x64/OVMF_VARS.4m.fd "$pkgdir/usr/share/edk2/OVMF_VARS_4M.fd"
+  bsdtar -xOf "${_deb##*/}" 'data.tar*' | bsdtar -xOf - ./usr/share/doc/claude-desktop/copyright \
+    | install -Dm644 /dev/stdin "$pkgdir/usr/share/licenses/claude-desktop/copyright"
+}

@@ -77,6 +77,7 @@ Read it before editing anything.
 | --- | --- |
 | `x00-wall [sfw\|nsfw\|sketchy\|local\|<file>] [words]` | wallhaven image → `aether --generate` → `omarchy theme set` |
 | `x00-wall-looks check <id>` / `scan` | Catches the same picture re-uploaded under another wallhaven id: compares 256-bit difference hashes of thumbnails (cache `~/.local/state/x00/wallhaven-looks.json`, private). The rule is `is_repeat()` |
+| `x00-claude-update` / `check` | Installs Claude Desktop from Anthropic's own Linux release when Omarchy's package lags behind. Verifies Release.gpg against the pinned key (fingerprint `31DD…CACE`), then Packages, then the .deb; builds a pacman package from `~/.local/share/x00/claude-desktop/PKGBUILD` with pkgrel 0.1, so Omarchy's build of the same version replaces it. Step 1b of `x00-update-all`; `X00_CLAUDE_REINSTALL=1` rebuilds |
 | `x00-wall-sync` (`--json FILE`) | Sends the heart list (files in `~/Pictures/Wallhaven/Favorites`) to the Neon database of the Hearts web app (`apps/wallpapers`): links and details only, never files. Details come from the wallhaven API with the key, cached in `~/.local/state/x00/wallhaven-meta.json`. Connection string in `~/.config/x00/neon.env` (private, mode 600). Unhearted ones are deleted. Runs on every Favorites change (`x00-wall-sync.path`) |
 | `x00-update-all` | One confirmation, then `omarchy update -y`, firmware, cleanup, boot branding (`sudo x00-boot-brand`), reboot check |
 | `x00-gtk-theme` | Omarchy theme → GTK4/libadwaita colours for GNOME Files and its dialogs (theme-set hook) |

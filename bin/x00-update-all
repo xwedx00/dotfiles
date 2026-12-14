@@ -3,6 +3,7 @@
 #
 #   1. omarchy update -y   snapshot, keyring, pacman -Syu, Omarchy migrations,
 #                          orphan removal, mise tools, AUR (yay), boot check
+#   1b. Claude Desktop     Anthropic's own release, if Omarchy's lags (x00-claude-update)
 #   2. firmware            fwupd refresh + install any published firmware
 #   3. cleanup             orphans again, pacman cache (keep 1 version),
 #                          uninstalled-package cache, AUR build dirs, old mise
@@ -27,12 +28,14 @@ echo
 printf '  Checking what'"'"'s pending…\r'
 pac=$(checkupdates 2>/dev/null | wc -l)
 aur=$(yay -Qua 2>/dev/null | wc -l)
+claude=$(x00-claude-update check 2>/dev/null || true)
 orphans=$(pacman -Qtdq 2>/dev/null | wc -l)
 cache=$(du -sh /var/cache/pacman/pkg 2>/dev/null | cut -f1)
 printf '                          \r'
 
 note "Package updates:   $pac"
 note "AUR updates:       $aur"
+[[ -n $claude ]] && note "Claude Desktop:    $claude (Anthropic's release; Omarchy hasn't packaged it yet)"
 note "Firmware:          checked during the run (needs the charger for most devices)"
 note "Orphaned packages: $orphans"
 note "Package cache:     ${cache:-?}"
@@ -55,6 +58,13 @@ step "System, AUR and Omarchy update"
 omarchy update -y
 update_status=$?
 (( update_status == 0 )) || gum style --foreground 1 "  omarchy update reported a problem (exit $update_status); continuing with firmware and cleanup."
+
+# 1b. Claude Desktop: Anthropic's release when Omarchy's package lags behind it.
+#     Checked again here, after omarchy update, which may have caught up.
+if [[ -n $(x00-claude-update check 2>/dev/null) ]]; then
+  step "Claude Desktop"
+  x00-claude-update || note "Claude Desktop update failed; Omarchy's package will catch up."
+fi
 
 # 2. Firmware.
 step "Firmware"
