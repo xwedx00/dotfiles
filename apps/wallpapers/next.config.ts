@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Cache Components stay off: OpenNext doesn't fully support them on
+  // Cloudflare yet, and the page reads Neon fresh on each visit anyway.
   async headers() {
     return [
       {

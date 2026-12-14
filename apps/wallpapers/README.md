@@ -18,8 +18,8 @@ size, purity, colours and tags. Images load straight from wallhaven.
 - `x00-wall-sync` (in the dotfiles' `bin/`) runs on every heart or unheart. It
   looks up new wallpapers with the wallhaven key, upserts them, and deletes
   unhearted ones. It creates the `hearts` table on its first run.
-- The app reads the table with `@neondatabase/serverless`, cached for about a
-  minute (`"use cache"` + `cacheLife("minutes")`).
+- The app reads the table with `@neondatabase/serverless` on every visit (one
+  small query, so a new heart shows at once and no cache storage is needed).
 
 ## Develop
 
@@ -32,11 +32,23 @@ npm run dev
 Without `DATABASE_URL` the app reads `.data/hearts.json`; `HEARTS_JSON=path`
 points it at another file (a SFW sample, for screenshots).
 
-## Deploy
+## Deploy (Cloudflare Workers, free plan)
 
-Vercel project with Root Directory `apps/wallpapers`. The Neon database is
-created from Vercel's Storage tab, which adds `DATABASE_URL` to the project.
-`vercel env pull` gives the laptop the same string for `~/.config/x00/neon.env`.
+The app runs on Cloudflare Workers through the OpenNext adapter
+(`@opennextjs/cloudflare`); the compressed Worker is about 1 MiB, under the
+free plan's 3 MiB. Wrangler needs Node 22.19+ (`.node-version`; on x00, run
+it through `mise exec node@22 --`).
+
+```bash
+npx wrangler login                                   # once, in the browser
+sed -n 's/^DATABASE_URL=//p' ~/.config/x00/neon.env | npx wrangler secret put DATABASE_URL
+npm run deploy                                       # build + deploy
+```
+
+`npm run preview` runs the Worker build locally; it reads `DATABASE_URL`
+from `.dev.vars` (gitignored). The database is a Neon project named `hearts`,
+made with `neonctl`; its connection string lives only in
+`~/.config/x00/neon.env` and the Worker's secret.
 
 Every wallpaper in the list is rated sketchy or NSFW, so the app asks visitors
 to confirm they're 18+ before it loads anything, and asks search engines not

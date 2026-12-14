@@ -1,4 +1,3 @@
-import { cacheLife, cacheTag } from "next/cache";
 import { neon } from "@neondatabase/serverless";
 
 /** One hearted wallpaper: links and details only, never the file. */
@@ -19,15 +18,13 @@ export type Heart = {
 };
 
 /**
- * The heart list, newest first. x00-wall-sync writes it to Neon from the
- * laptop; without DATABASE_URL (local dev) it reads .data/hearts.json, which
+ * The heart list, newest first, read fresh on every visit (one small query;
+ * a new heart shows at once, and no cache storage is needed on Cloudflare's
+ * free plan). x00-wall-sync writes it to Neon from the laptop; without
+ * DATABASE_URL (local dev) it reads .data/hearts.json, which
  * `x00-wall-sync --json .data/hearts.json` writes (or HEARTS_JSON, for a sample).
  */
 export async function getHearts(): Promise<Heart[]> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag("hearts");
-
   const url = process.env.DATABASE_URL;
   if (!url) {
     const { readFile } = await import("node:fs/promises");

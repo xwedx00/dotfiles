@@ -5,7 +5,9 @@ import { ChevronLeft, ChevronRight, CloseIcon, DownloadIcon, ExternalIcon, Heart
 import styles from "./Library.module.css";
 
 /** The picker: a grid of hearted wallpapers; tap one to page through them full screen. */
-export function Library({ hearts }: { hearts: Heart[] }) {
+export function Library({ hearts: list }: { hearts: Heart[] | null }) {
+  const loading = list === null;
+  const hearts = list ?? [];
   const [open, setOpen] = useState<number | null>(null);
 
   // The viewer is a history entry, so a phone's Back gesture closes it.
@@ -34,11 +36,12 @@ export function Library({ hearts }: { hearts: Heart[] }) {
         <p className={styles.eyebrow}><HeartIcon size={16} filled /> From wallhaven</p>
         <h1>Hearts</h1>
         <p className={styles.sub}>
-          {hearts.length === 0 ? "Nothing hearted yet." : `${hearts.length} wallpapers, synced from x00.`}
+          {loading ? "Loading…" : hearts.length === 0 ? "Nothing hearted yet." : `${hearts.length} wallpapers, synced from x00.`}
         </p>
       </header>
 
-      <ul className={styles.grid}>
+      <ul className={styles.grid} aria-busy={loading}>
+        {loading && Array.from({ length: 8 }, (_, i) => <li key={i} className={styles.skeleton} aria-hidden />)}
         {hearts.map((h, i) => (
           <li key={h.id}>
             <button className={styles.tile} onClick={() => show(i)} aria-label={`Open wallpaper ${i + 1} of ${hearts.length}`}
