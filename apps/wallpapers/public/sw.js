@@ -1,8 +1,10 @@
 // Hearts offline shell. Pages: network first, cached copy when offline.
 // Wallhaven thumbnails: cached as they're seen (at most 120), so the grid
 // still shows offline. Full-size images are never cached (too big).
-const SHELL = "hearts-shell-v1";
-const THUMBS = "hearts-thumbs-v1";
+// The CSP on /sw.js governs this worker's own fetches: it must allow
+// connect-src th.wallhaven.cc, or every thumbnail fails (see _headers).
+const SHELL = "hearts-shell-v2";
+const THUMBS = "hearts-thumbs-v2";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(["/", "/manifest.webmanifest"])).then(() => self.skipWaiting()));
@@ -27,12 +29,15 @@ self.addEventListener("fetch", (e) => {
         if (hit) return hit;
         const res = await fetch(req);
         if (res.ok || res.type === "opaque") {
-          await c.put(req, res.clone());
-          const keys = await c.keys();
-          for (const k of keys.slice(0, Math.max(0, keys.length - 120))) await c.delete(k);
+          // Caching is a bonus: a full quota must never cost the image.
+          try {
+            await c.put(req, res.clone());
+            const keys = await c.keys();
+            for (const k of keys.slice(0, Math.max(0, keys.length - 120))) await c.delete(k);
+          } catch {}
         }
         return res;
-      }),
+      }).catch(() => fetch(req)),
     );
     return;
   }
