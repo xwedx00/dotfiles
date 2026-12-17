@@ -1,7 +1,7 @@
 # Cloudflare static-asset headers (next.config's headers() covers only pages).
 /sw.js
   Cache-Control: no-cache, no-store, must-revalidate
-  Content-Security-Policy: default-src 'self'; script-src 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; connect-src 'self' https://th.wallhaven.cc
 /icons/*
   Cache-Control: public, max-age=604800
 /*
