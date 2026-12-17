@@ -30,8 +30,8 @@
 #
 # Balance: about one pick in four (share) starts from a favourite, never two
 # in a row, and favourites take turns (the longest unused goes first). Your
-# hearted wallpapers count as one more favourite: wallhaven's "similar tags"
-# search (like:<id>) from a random hearted one. All
+# hearted wallpapers count as one more favourite: a random tag of a random
+# hearted one (wallhaven's like:<id> search is behind a bot check). All
 # other picks are the normal random toplist pick. Blocked things and the
 # never-repeat list apply to both, so favourites only ever bring new wallpapers.
 #
@@ -378,6 +378,7 @@ case "${1:-}" in
   prefs) jq -c '.' "$prefs_file" ;;
   excludes) excludes ;;
   check) [[ ${2:-} =~ ^[a-z0-9]{4,12}$ ]] || exit 2; check "$2" ;;
+  info) [[ ${2:-} =~ ^[a-z0-9]{4,12}$ ]] || exit 2; info "$2" ;;
   pickfav) pickfav ;;
   picked) picked "${2:-none}" ;;
   dislike) dislike "${2:-}" ;;

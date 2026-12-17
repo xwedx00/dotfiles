@@ -39,7 +39,7 @@
 # blocked tags, keywords (e.g. "nikke" catches every Nikke character tag) and
 # uploaders never come; they leave the search, and each pick's own tags and
 # uploader are checked before it's used. Favourite tags, uploaders and
-# wallpapers like your hearted ones (wallhaven's like:<id>) lead
+# wallpapers sharing a tag with a hearted one lead
 # about one pick in four (never two in a row, taking turns); the rest stay
 # the random top-list pick, so new things keep coming.
 #
@@ -116,7 +116,7 @@ fetch_wallhaven() {
   # Your choices (x00-wall-tags): blocked tags and keywords leave the search
   # as -"terms"; when anything is blocked, each candidate's own tags and
   # uploader are checked too (one API call each, at most 6 per page).
-  local excl need_check
+  local excl need_check net_fail=0
   excl=$("$tags_cmd" excludes 2>/dev/null || true)
   need_check=$(jq -r '((.blockTags + .blockWords + .blockUsers) | length) > 0' "$HOME/.config/x00/wallhaven-prefs.json" 2>/dev/null || echo false)
   trace '{step:"start", mode:$m, purity:$p, categories:$c, words:$w, excludes:$e, checks:($k=="true")}' \
@@ -132,7 +132,9 @@ fetch_wallhaven() {
         --data-urlencode "q=$q" -d "categories=$categories" -d "purity=$purity" \
         "$@" -d atleast=1920x1080 -d ratios=16x9,16x10
     }
-    json=$(search "$@" -d page=1) || fail "Couldn't reach wallhaven (offline or rate-limited)."
+    # A failed search returns 1 (net_fail=1) instead of stopping the pick,
+    # so a favourite route wallhaven refuses falls back to the normal pick.
+    json=$(search "$@" -d page=1) || { net_fail=1; return 1; }
     last=$(jq -r '.meta.last_page // 1' <<<"$json")
     [[ $last =~ ^[0-9]+$ && $last -ge 1 ]] || last=1
     trace '{step:"search", q:$q, args:$a, total:($j.meta.total // 0), last_page:($j.meta.last_page // 1)}' \
@@ -141,7 +143,7 @@ fetch_wallhaven() {
     for page in $pages; do
       tries=$((tries + 1))
       if (( page > 1 || tries > 1 )); then
-        json=$(search "$@" -d "page=$page") || fail "Couldn't reach wallhaven (offline or rate-limited)."
+        json=$(search "$@" -d "page=$page") || { net_fail=1; return 1; }
       fi
       # Unseen wallpapers on the page that Aether can read, in random order.
       candidates=$(jq -r --rawfile seen "$seen_file" '
@@ -189,11 +191,14 @@ fetch_wallhaven() {
   case $fav in
     tag:[0-9]*) pick "id:${fav#tag:}" -d sorting=favorites || { trace '{step:"fallback", reason:"nothing new for this favourite tag"}'; fav=""; } ;;
     user:*) [[ ${fav#user:} =~ ^[A-Za-z0-9._-]+$ ]] && pick "@${fav#user:}" -d sorting=favorites || { trace '{step:"fallback", reason:"nothing new from this creator"}'; fav=""; } ;;
-    hearts)   # similar to a random hearted wallpaper
-      local seed_id
+    hearts)   # one of a random hearted wallpaper's tags
+      # (wallhaven's own like:<id> search now sits behind a Cloudflare bot
+      # check that scripts can't pass, so the hearted one's tags stand in.)
+      local seed_id seed_tag=""
       seed_id=$(find "$wall_dir/Favorites" -maxdepth 1 -name 'wallhaven-*' -printf '%f\n' 2>/dev/null | sed -E 's/^wallhaven-([a-z0-9]+)\..*/\1/' | grep -E '^[a-z0-9]+$' | shuf -n 1)
-      trace '{step:"hearts", seed:$s}' --arg s "${seed_id:-}"
-      [[ -n $seed_id ]] && pick "like:$seed_id" -d sorting=relevance || { trace '{step:"fallback", reason:"nothing new like that hearted wallpaper"}'; fav=""; } ;;
+      [[ -n $seed_id ]] && seed_tag=$("$tags_cmd" info "$seed_id" 2>/dev/null | jq -r '.tags[].id' 2>/dev/null | grep -E '^[0-9]+$' | shuf -n 1)
+      trace '{step:"hearts", seed:$s, tag:$t}' --arg s "${seed_id:-}" --arg t "${seed_tag:-}"
+      [[ -n $seed_tag ]] && pick "id:$seed_tag" -d sorting=favorites || { trace '{step:"fallback", reason:"nothing new like that hearted wallpaper"}'; fav=""; } ;;
     *) fav="" ;;
   esac
   if [[ -z $fav ]]; then
@@ -204,6 +209,7 @@ fetch_wallhaven() {
     # A range found empty is skipped for 6 hours (a marker in the runtime
     # dir), so each press doesn't spend ~10 s re-reading a used-up month.
     local dry_mark
+    net_fail=0
     for range in 1M 3M 6M 1y; do
       dry_mark="${XDG_RUNTIME_DIR:-/tmp}/x00-wall-used-$wall_mode-$range"
       if [[ $range != 1y && -n $(find "$dry_mark" -mmin -360 2>/dev/null) ]]; then
@@ -213,6 +219,7 @@ fetch_wallhaven() {
       [[ -z $words ]] && touch "$dry_mark"
       trace '{step:"widen", reason:"nothing new in this range", range:$r}' --arg r "$range"
     done
+    [[ -n ${how:-} || $net_fail == 0 ]] || fail "Couldn't reach wallhaven (offline or rate-limited)."
     [[ -n ${how:-} ]] ||
       fail "No unseen wallhaven wallpapers left${words:+ for \"$words\"} (all used or blocked)."
   else
@@ -279,10 +286,10 @@ attempt() {
   local img
   case "${1:-sfw}" in
     # Categories bitmask: General / Anime / People.
-    sfw) img=$(fetch_wallhaven 100 110 "${*:2}" sfw) ;;          # SFW only: general + anime
-    sketchy) img=$(fetch_wallhaven 010 111 "${*:2}" sketchy) ;;  # sketchy: all categories
-    nsfw) img=$(fetch_wallhaven 011 111 "${*:2}" nsfw) ;;        # sketchy + nsfw: all categories
-    wallhaven:*) img=$(fetch_by_id "${1#wallhaven:}") ;;          # one wallpaper by id
+    sfw) img=$(fetch_wallhaven 100 110 "${*:2}" sfw) || exit 1 ;;          # SFW only: general + anime
+    sketchy) img=$(fetch_wallhaven 010 111 "${*:2}" sketchy) || exit 1 ;;  # sketchy: all categories
+    nsfw) img=$(fetch_wallhaven 011 111 "${*:2}" nsfw) || exit 1 ;;        # sketchy + nsfw: all categories
+    wallhaven:*) img=$(fetch_by_id "${1#wallhaven:}") || exit 1 ;;          # one wallpaper by id
     local)
       mkdir -p "$local_dir"
       img=$(find "$local_dir" -maxdepth 2 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) | shuf -n 1)
