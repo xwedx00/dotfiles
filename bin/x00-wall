@@ -12,8 +12,9 @@
 #
 # SFW: SFW purity only, General + Anime. NSFW: sketchy + NSFW purity, all
 # categories. Sketchy: sketchy purity, all categories.
-# wallhaven picks come only from the past month's top list (topRange=1M),
-# a random page of it and a random wallpaper on that page. Images bigger
+# wallhaven picks come from the past month's top list (topRange=1M), a
+# random page of it and a random wallpaper on that page; once everything
+# there is seen, from the past 3 months, then 6, then the year. Images bigger
 # than Aether accepts (40 MP, 16384 px a side, 50 MB) are never picked.
 #
 # If anything fails (network, download, Aether), it retries once silently
@@ -196,10 +197,24 @@ fetch_wallhaven() {
     *) fav="" ;;
   esac
   if [[ -z $fav ]]; then
-    local q="$words${excl:+ $excl}"
-    pick "${q# }" -d sorting=toplist -d topRange=1M ||
+    # The past month first; once you've seen all of it (it happens: NSFW
+    # with your filters is only a few hundred), widen the window step by
+    # step, so a press always finds something new instead of failing.
+    local q="$words${excl:+ $excl}" range
+    # A range found empty is skipped for 6 hours (a marker in the runtime
+    # dir), so each press doesn't spend ~10 s re-reading a used-up month.
+    local dry_mark
+    for range in 1M 3M 6M 1y; do
+      dry_mark="${XDG_RUNTIME_DIR:-/tmp}/x00-wall-used-$wall_mode-$range"
+      if [[ $range != 1y && -n $(find "$dry_mark" -mmin -360 2>/dev/null) ]]; then
+        trace '{step:"widen", reason:"used up recently", range:$r}' --arg r "$range"; continue
+      fi
+      if pick "${q# }" -d sorting=toplist -d topRange=$range; then how="toplist=$range"; break; fi
+      [[ -z $words ]] && touch "$dry_mark"
+      trace '{step:"widen", reason:"nothing new in this range", range:$r}' --arg r "$range"
+    done
+    [[ -n ${how:-} ]] ||
       fail "No unseen wallhaven wallpapers left${words:+ for \"$words\"} (all used or blocked)."
-    how="toplist=1M"
   else
     how="favourite=$fav"
   fi
