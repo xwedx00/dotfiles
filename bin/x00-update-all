@@ -4,6 +4,10 @@
 #   1. omarchy update -y   snapshot, keyring, pacman -Syu, Omarchy migrations,
 #                          orphan removal, mise tools, AUR (yay), boot check
 #   1b. Claude Desktop     Anthropic's own release, if Omarchy's lags (x00-claude-update)
+#   1c. mise tools         every tool to its newest release, past the version
+#                          in ~/.config/mise/config.toml, which is bumped to
+#                          match (omarchy update's own mise step stays inside
+#                          it); then npm and the global npm packages
 #   2. firmware            fwupd refresh + install any published firmware
 #   3. cleanup             orphans again, pacman cache (keep 1 version),
 #                          uninstalled-package cache, AUR build dirs, old mise
@@ -30,12 +34,14 @@ pac=$(checkupdates 2>/dev/null | wc -l)
 aur=$(yay -Qua 2>/dev/null | wc -l)
 claude=$(x00-claude-update check 2>/dev/null || true)
 orphans=$(pacman -Qtdq 2>/dev/null | wc -l)
+mise_new=$(MISE_MINIMUM_RELEASE_AGE=0 mise upgrade --bump --dry-run 2>/dev/null | grep -c '^Would bump' || true)
 cache=$(du -sh /var/cache/pacman/pkg 2>/dev/null | cut -f1)
 printf '                          \r'
 
 note "Package updates:   $pac"
 note "AUR updates:       $aur"
 [[ -n $claude ]] && note "Claude Desktop:    $claude (Anthropic's release; Omarchy hasn't packaged it yet)"
+note "mise tools:        ${mise_new:-0} with a newer release (node, gh, …)"
 note "Firmware:          checked during the run (needs the charger for most devices)"
 note "Orphaned packages: $orphans"
 note "Package cache:     ${cache:-?}"
@@ -64,6 +70,26 @@ update_status=$?
 if [[ -n $(x00-claude-update check 2>/dev/null) ]]; then
   step "Claude Desktop"
   x00-claude-update || note "Claude Desktop update failed; Omarchy's package will catch up."
+fi
+
+# 1c. mise tools past their configured range ("node = 20" -> "26"), the config
+#     rewritten to match; the old versions go in the prune step below.
+#     MISE_MINIMUM_RELEASE_AGE=0: releases younger than mise's cooldown too.
+step "mise tools: newest releases"
+# One retry: parallel downloads now and then trip over mise's download cache;
+# tools that already succeeded are skipped the second time.
+MISE_MINIMUM_RELEASE_AGE=0 mise upgrade --bump --yes ||
+  { note "Retrying the tools that failed…"; MISE_MINIMUM_RELEASE_AGE=0 mise upgrade --bump --yes; } ||
+  note "Some mise tools didn't update; the rest did (see above)."
+if ! cmp -s "$HOME/.config/mise/config.toml" "$HOME/dotfiles/config/mise/config.toml" 2>/dev/null; then
+  note "~/.config/mise/config.toml was bumped: run ~/dotfiles/capture.sh to save it."
+fi
+# npm itself and the global npm packages, for the default node. ~/.npmrc
+# turns off npm's "looking for funding" and "new version" messages.
+if mise which npm >/dev/null 2>&1; then
+  mise exec -- npm install -g --no-fund --no-audit npm@latest 2>&1 | tail -1
+  mise exec -- npm update -g --no-fund --no-audit 2>&1 | tail -1
+  note "npm $(mise exec -- npm --version 2>/dev/null) on node $(mise exec -- node --version 2>/dev/null)"
 fi
 
 # 2. Firmware.
