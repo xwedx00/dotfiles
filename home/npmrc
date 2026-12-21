@@ -1,0 +1,4 @@
+# x00: no "packages are looking for funding" or "new npm version" messages;
+# x00-update-all keeps npm current at every login.
+fund=false
+update-notifier=false

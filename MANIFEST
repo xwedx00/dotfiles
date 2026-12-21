@@ -34,6 +34,7 @@ config/x00/idle.json                          .config/x00/idle.json
 config/systemd/user/x00-cleanup-caches.service .config/systemd/user/x00-cleanup-caches.service
 config/systemd/user/x00-cleanup-caches.timer  .config/systemd/user/x00-cleanup-caches.timer
 config/mise/config.toml                       .config/mise/config.toml
+home/npmrc                                    .npmrc
 config/spotify-flags.conf                     .config/spotify-flags.conf
 config/claude-desktop-flags.conf              .config/claude-desktop-flags.conf
 

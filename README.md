@@ -84,7 +84,7 @@
 
 **Wallpaper → whole theme.** `Super+Shift+W` pulls a random wallpaper from wallhaven's **top list of the past month** and Aether turns it into a full Omarchy theme: terminal, bar, Hyprland borders, btop, VS Code, Discord (Vencord) and more. OKLab median-cut extraction in `normal` mode, with a readability pass. SFW draws only SFW wallpapers from the General and Anime categories; `Super+Shift+Alt+W` is the NSFW variant: sketchy and NSFW wallpapers from all three categories. It never repeats: every wallpaper it has shown is remembered and skipped from then on, and so is the same picture re-uploaded under another id. If a pick fails (network, or an image too big for Aether), it quietly tries once more before telling you.
 
-**One-prompt maintenance.** After login, once the network is up, a single floating window asks whether to update. Yes runs pacman `-Syu`, AUR, Omarchy migrations, mise tools and firmware, plus Claude Desktop straight from Anthropic's signed release when Omarchy hasn't packaged the latest yet, then cleans orphans, the package cache, AUR build dirs, old tool versions and old logs. Unused caches are also trimmed a few minutes after every login.
+**One-prompt maintenance.** After login, once the network is up, a single floating window asks whether to update. Yes runs pacman `-Syu`, AUR, Omarchy migrations, mise tools (bumped to their newest release, past the pinned version, with npm and global npm packages after them) and firmware, plus Claude Desktop straight from Anthropic's signed release when Omarchy hasn't packaged the latest yet, then cleans orphans, the package cache, AUR build dirs, old tool versions and old logs. Unused caches are also trimmed a few minutes after every login.
 
 **Your last 5 wallpapers, one double-click away.** Double-click the empty desktop and Omarchy's picker shows the theme's own backgrounds plus the last 5 wallpapers you used, SFW or NSFW. Pick one and the whole theme comes back with it. First in, first out: picking an old one never reshuffles the list, and the wallpaper you were just using is never the one pushed out. Stored as hard links (no extra space); Omarchy's own wallpapers are never touched.
 
@@ -191,7 +191,7 @@ dotfiles/
 │   ├── xdg-desktop-portal/ Save/Open dialogs from GNOME Files
 │   ├── x00/              logo generator, idle timers
 │   ├── systemd/user/     cache cleanup, battery log and bar tint units
-│   ├── mise/             gh pinned
+│   ├── mise/             node and gh, bumped by x00-update-all
 │   └── spotify-flags.conf
 ├── assets/               screenshots, banner
 └── legacy/bspwm-2023/    the v1 rice: bspwm, sxhkd, pywal, picom
