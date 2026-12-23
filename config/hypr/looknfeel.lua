@@ -64,3 +64,25 @@ o.window({ class = "org\\.gnome\\.Nautilus", initial_title = "negative:Loading.*
 --     column_width = 0.97,
 --   },
 -- })
+
+-- x00: an app asking for attention never takes focus or switches workspace;
+-- only your keyboard and mouse do. Omarchy's default is true, so browsers
+-- driven by agents (workspaces 5-14) kept pulling the screen to themselves.
+hl.config({ misc = { focus_on_activate = false } })
+
+-- x00: the agents' browser windows (~/Project/business/kit/tools/window.mjs)
+-- open quietly on their own workspaces: desktop views on 5-8 and 11-14, phone
+-- views three abreast on 9 and 10. That tool sets the same rules itself, but
+-- only until the next reload (a wallpaper change is one); here they last.
+o.window("^film-", { no_initial_focus = true })
+for i, workspace in ipairs({ 5, 6, 7, 8, 11, 12, 13, 14 }) do
+  o.window("^(film-d" .. (i - 1) .. ")$", { workspace = workspace .. " silent" })
+end
+for i = 0, 5 do
+  o.window("^(film-p" .. i .. ")$", {
+    workspace = (i < 3 and 9 or 10) .. " silent",
+    float = true,
+    size = "500 820",
+    move = (6 + (i % 3) * 512) .. " 34",
+  })
+end
